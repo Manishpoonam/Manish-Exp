@@ -63,31 +63,62 @@ export function ContactForm() {
       return;
     }
 
+    // Client-side honeypot & instant-bot check (works even on static hosts like Cloudflare Pages)
+    if (companyWebsite.trim().length > 0) {
+      setServerFeedback({
+        type: 'success',
+        text: 'Thank you. Your message has been received.',
+      });
+      setName('');
+      setEmail('');
+      setMessage('');
+      return;
+    }
+
+    if (Date.now() - formLoadedAtRef.current < 1500) {
+      setServerFeedback({
+        type: 'error',
+        text: 'Please take a moment before submitting your message.',
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const response = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim(),
-          enquiryType,
-          message: message.trim(),
-          companyWebsite,
-          formLoadedAt: formLoadedAtRef.current,
-        }),
-      });
+      let webhookDelivered = false;
 
-      const payload = await response.json();
-      if (!response.ok || !payload.ok) {
-        setServerFeedback({
-          type: 'error',
-          text: payload.error || 'Unable to validate your submission. Please try again.',
+      // Optional Express API check (rate-limiting + webhook forwarding when running with server.ts)
+      try {
+        const response = await fetch('/api/contact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: name.trim(),
+            email: email.trim(),
+            enquiryType,
+            message: message.trim(),
+            companyWebsite,
+            formLoadedAt: formLoadedAtRef.current,
+          }),
         });
-        return;
+
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const payload = await response.json();
+          if (!response.ok || !payload.ok) {
+            setServerFeedback({
+              type: 'error',
+              text: payload.error || 'Unable to validate your submission. Please try again.',
+            });
+            return;
+          }
+          webhookDelivered = Boolean(payload.webhookDelivered);
+        }
+      } catch {
+        // Static hosting (e.g. Cloudflare Pages) does not expose /api/contact — continue directly to Firestore
       }
 
-      // Persist validated message in Firestore inbox for Admin Panel triage
+      // Persist validated message directly in Firestore inbox (enforced by firestore.rules)
       await submitContactToFirestore({
         name: name.trim(),
         email: email.trim(),
@@ -97,7 +128,7 @@ export function ContactForm() {
 
       setServerFeedback({
         type: 'success',
-        text: payload.webhookDelivered
+        text: webhookDelivered
           ? 'Thank you. Your message has been saved to Manish’s inbox and forwarded via webhook.'
           : 'Thank you. Your message has been delivered to Manish’s inbox.',
       });

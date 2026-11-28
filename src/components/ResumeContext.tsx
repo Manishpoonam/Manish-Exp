@@ -52,10 +52,19 @@ export function ResumeProvider({ children }: { children: React.ReactNode }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
+  const externalResumeUrl = useMemo(() => {
+    const raw = (siteSettings.resumeExternalUrl || '').trim();
+    return raw && isSafeHttpOrRelativeUrl(raw) ? raw : null;
+  }, [siteSettings.resumeExternalUrl]);
+
   const refreshResumeStatus = useCallback(async () => {
     try {
       const res = await fetch('/api/resume-status');
-      if (!res.ok) throw new Error('Status check failed');
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        setLocalStatus({ checked: true, available: false, downloadUrl: null, sizeBytes: null });
+        return;
+      }
       const data = await res.json();
       setLocalStatus({
         checked: true,
@@ -69,8 +78,12 @@ export function ResumeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (externalResumeUrl) {
+      setLocalStatus((prev) => (prev.checked ? prev : { checked: true, available: false, downloadUrl: null, sizeBytes: null }));
+      return;
+    }
     refreshResumeStatus();
-  }, [refreshResumeStatus]);
+  }, [externalResumeUrl, refreshResumeStatus]);
 
   useEffect(() => {
     if (!isModalOpen) return;
@@ -82,11 +95,6 @@ export function ResumeProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isModalOpen]);
-
-  const externalResumeUrl = useMemo(() => {
-    const raw = (siteSettings.resumeExternalUrl || '').trim();
-    return raw && isSafeHttpOrRelativeUrl(raw) ? raw : null;
-  }, [siteSettings.resumeExternalUrl]);
 
   const status = useMemo<ResumeStatus>(() => {
     if (externalResumeUrl) {

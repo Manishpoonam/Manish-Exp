@@ -844,54 +844,54 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   const saveSiteSettings = useCallback(async (settings: LiveSiteSettings) => {
     try {
       await setDoc(doc(db, 'siteSettings', 'main'), {
-        ownerName: settings.ownerName.trim(),
-        brandTitle: settings.brandTitle.trim(),
-        heroHeadline: settings.heroHeadline.trim(),
-        heroSupportingDescription: settings.heroSupportingDescription.trim(),
-        professionalFocusRole: settings.professionalFocusRole.trim(),
-        professionalFocusTech: settings.professionalFocusTech.trim(),
-        portraitImageUrl: settings.portraitImageUrl.trim(),
-        portraitCaption: settings.portraitCaption.trim(),
-        resumeExternalUrl: (settings.resumeExternalUrl || '').trim(),
-        introHeading: settings.introHeading.trim(),
+        ownerName: settings.ownerName.trim().slice(0, 120),
+        brandTitle: settings.brandTitle.trim().slice(0, 120),
+        heroHeadline: settings.heroHeadline.trim().slice(0, 240),
+        heroSupportingDescription: settings.heroSupportingDescription.trim().slice(0, 600),
+        professionalFocusRole: settings.professionalFocusRole.trim().slice(0, 160),
+        professionalFocusTech: settings.professionalFocusTech.trim().slice(0, 240),
+        portraitImageUrl: settings.portraitImageUrl.trim().slice(0, 1000),
+        portraitCaption: settings.portraitCaption.trim().slice(0, 400),
+        resumeExternalUrl: (settings.resumeExternalUrl || '').trim().slice(0, 1000),
+        introHeading: settings.introHeading.trim().slice(0, 160),
         introBody: settings.introBody.map((p) => p.trim()).filter(Boolean).slice(0, 10),
-        currentlyExploringTitle: settings.currentlyExploringTitle.trim(),
-        currentlyExploringUpdated: settings.currentlyExploringUpdated.trim(),
+        currentlyExploringTitle: settings.currentlyExploringTitle.trim().slice(0, 160),
+        currentlyExploringUpdated: settings.currentlyExploringUpdated.trim().slice(0, 80),
         currentlyExploringItems: settings.currentlyExploringItems
           .map((item) => ({
-            label: item.label.trim(),
-            detail: item.detail.trim(),
+            label: item.label.trim().slice(0, 120),
+            detail: item.detail.trim().slice(0, 400),
           }))
           .filter((item) => item.label || item.detail)
           .slice(0, 6),
-        closingCtaHeadline: settings.closingCtaHeadline.trim(),
-        closingCtaSubcopy: settings.closingCtaSubcopy.trim(),
-        closingCtaButtonLabel: settings.closingCtaButtonLabel.trim(),
+        closingCtaHeadline: settings.closingCtaHeadline.trim().slice(0, 200),
+        closingCtaSubcopy: settings.closingCtaSubcopy.trim().slice(0, 500),
+        closingCtaButtonLabel: settings.closingCtaButtonLabel.trim().slice(0, 80),
         aboutStoryBody: settings.aboutStoryBody.map((p) => p.trim()).filter(Boolean).slice(0, 10),
-        aboutStoryNote: settings.aboutStoryNote.trim(),
+        aboutStoryNote: settings.aboutStoryNote.trim().slice(0, 400),
         aboutInterests: settings.aboutInterests
           .map((item) => ({
-            title: item.title.trim(),
-            detail: item.detail.trim(),
+            title: item.title.trim().slice(0, 160),
+            detail: item.detail.trim().slice(0, 400),
           }))
           .filter((item) => item.title || item.detail)
           .slice(0, 8),
-        educationTitle: settings.educationTitle.trim(),
-        educationDetail: settings.educationDetail.trim(),
-        aboutApproachTitle: settings.aboutApproachTitle.trim(),
-        aboutApproachBody: settings.aboutApproachBody.trim(),
-        philosophy: settings.philosophy.trim(),
-        privacyNote: settings.privacyNote.trim(),
-        githubHandle: settings.githubHandle.trim(),
-        githubUrl: settings.githubUrl.trim(),
+        educationTitle: settings.educationTitle.trim().slice(0, 200),
+        educationDetail: settings.educationDetail.trim().slice(0, 600),
+        aboutApproachTitle: settings.aboutApproachTitle.trim().slice(0, 160),
+        aboutApproachBody: settings.aboutApproachBody.trim().slice(0, 1000),
+        philosophy: settings.philosophy.trim().slice(0, 500),
+        privacyNote: settings.privacyNote.trim().slice(0, 500),
+        githubHandle: settings.githubHandle.trim().slice(0, 120),
+        githubUrl: settings.githubUrl.trim().slice(0, 300),
         githubVerified: Boolean(settings.githubVerified),
-        linkedinHandle: settings.linkedinHandle.trim(),
-        linkedinUrl: settings.linkedinUrl.trim(),
+        linkedinHandle: settings.linkedinHandle.trim().slice(0, 120),
+        linkedinUrl: settings.linkedinUrl.trim().slice(0, 300),
         linkedinVerified: Boolean(settings.linkedinVerified),
-        instagramHandle: settings.instagramHandle.trim(),
-        instagramUrl: settings.instagramUrl.trim(),
-        youtubeHandle: settings.youtubeHandle.trim(),
-        youtubeUrl: settings.youtubeUrl.trim(),
+        instagramHandle: settings.instagramHandle.trim().slice(0, 120),
+        instagramUrl: settings.instagramUrl.trim().slice(0, 300),
+        youtubeHandle: settings.youtubeHandle.trim().slice(0, 120),
+        youtubeUrl: settings.youtubeUrl.trim().slice(0, 300),
         updatedAt: serverTimestamp(),
       });
     } catch (error) {
@@ -900,37 +900,37 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const upsertProject = useCallback(async (project: LiveProject) => {
-    const cleanSlug = project.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    const cleanSlug = project.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 128);
     try {
       await setDoc(doc(db, 'projects', cleanSlug), {
         slug: cleanSlug,
-        title: project.title.trim(),
+        title: project.title.trim().slice(0, 160),
         category: project.category,
-        shortDescription: project.shortDescription.trim(),
-        role: project.role.trim(),
-        period: project.period.trim(),
+        shortDescription: project.shortDescription.trim().slice(0, 500),
+        role: project.role.trim().slice(0, 160),
+        period: project.period.trim().slice(0, 80),
         status: project.visibilityStatus,
-        statusNote: project.statusNote.trim() || 'Published',
+        statusNote: (project.statusNote.trim() || 'Published').slice(0, 120),
         featured: Boolean(project.featured),
         visualTone: project.visual.tone,
-        visualCaption: project.visual.caption.trim(),
-        visualLabel: project.visual.aspectLabel.trim(),
+        visualCaption: project.visual.caption.trim().slice(0, 300),
+        visualLabel: project.visual.aspectLabel.trim().slice(0, 80),
         visualIsPlaceholder: Boolean(project.visual.isPlaceholder),
-        imageUrl: project.imageUrl?.trim() || '',
-        overview: project.overview.trim(),
-        problem: project.problem.trim(),
-        myRole: project.myRole,
-        implementationSummary: project.implementation.summary.trim(),
-        stack: project.implementation.stack,
-        decisions: project.implementation.decisions,
-        challenges: project.implementation.challenges.trim(),
-        outcomeSummary: project.outcome.summary.trim(),
-        deliverables: project.outcome.deliverables,
-        verifiedMetricsNote: project.outcome.verifiedMetricsNote.trim(),
-        learning: project.learning.trim(),
-        liveUrl: project.liveUrl?.trim() || '',
-        githubUrl: project.githubUrl?.trim() || '',
-        relatedJournalSlugs: project.relatedJournalSlugs,
+        imageUrl: (project.imageUrl || '').trim().slice(0, 1000),
+        overview: project.overview.trim().slice(0, 2500),
+        problem: project.problem.trim().slice(0, 2500),
+        myRole: project.myRole.map((r) => r.trim()).filter(Boolean).slice(0, 20),
+        implementationSummary: project.implementation.summary.trim().slice(0, 2500),
+        stack: project.implementation.stack.map((s) => s.trim()).filter(Boolean).slice(0, 25),
+        decisions: project.implementation.decisions.map((d) => d.trim()).filter(Boolean).slice(0, 20),
+        challenges: project.implementation.challenges.trim().slice(0, 2000),
+        outcomeSummary: project.outcome.summary.trim().slice(0, 2500),
+        deliverables: project.outcome.deliverables.map((d) => d.trim()).filter(Boolean).slice(0, 20),
+        verifiedMetricsNote: project.outcome.verifiedMetricsNote.trim().slice(0, 600),
+        learning: project.learning.trim().slice(0, 2500),
+        liveUrl: (project.liveUrl || '').trim().slice(0, 300),
+        githubUrl: (project.githubUrl || '').trim().slice(0, 300),
+        relatedJournalSlugs: project.relatedJournalSlugs.slice(0, 10),
         updatedAt: serverTimestamp(),
       });
     } catch (error) {
@@ -988,15 +988,15 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const upsertMilestone = useCallback(async (milestone: LiveMilestone) => {
-    const cleanId = milestone.id.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    const cleanId = milestone.id.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 128);
     try {
       await setDoc(doc(db, 'milestones', cleanId), {
         id: cleanId,
-        period: milestone.period.trim(),
-        title: milestone.title.trim(),
-        category: milestone.category.trim(),
-        description: milestone.description.trim(),
-        relatedSlug: milestone.relatedSlug?.trim() || '',
+        period: milestone.period.trim().slice(0, 80),
+        title: milestone.title.trim().slice(0, 180),
+        category: milestone.category.trim().slice(0, 80),
+        description: milestone.description.trim().slice(0, 600),
+        relatedSlug: (milestone.relatedSlug || '').trim().slice(0, 128),
         relatedType: milestone.relatedType || 'none',
         status: milestone.status,
         visibility: milestone.visibility,
@@ -1018,16 +1018,16 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const upsertExternalMedia = useCallback(async (media: LiveExternalMedia) => {
-    const cleanId = media.id.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    const cleanId = media.id.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 128);
     try {
       await setDoc(doc(db, 'externalMedia', cleanId), {
         id: cleanId,
         platform: media.platform,
-        title: media.title.trim(),
-        description: media.description.trim(),
-        date: media.date.trim(),
-        platformUrl: media.platformUrl.trim(),
-        youtubeEmbedId: media.youtubeEmbedId?.trim() || '',
+        title: media.title.trim().slice(0, 180),
+        description: media.description.trim().slice(0, 500),
+        date: media.date.trim().slice(0, 80),
+        platformUrl: media.platformUrl.trim().slice(0, 400),
+        youtubeEmbedId: (media.youtubeEmbedId || '').trim().slice(0, 64),
         isPlaceholder: Boolean(media.isPlaceholder),
         visibility: media.visibility,
         updatedAt: serverTimestamp(),
@@ -1117,10 +1117,10 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     async (payload: { name: string; email: string; enquiryType: string; message: string }) => {
       try {
         await addDoc(collection(db, 'contactMessages'), {
-          name: payload.name.trim(),
-          email: payload.email.trim(),
+          name: payload.name.trim().slice(0, 120),
+          email: payload.email.trim().slice(0, 200),
           enquiryType: payload.enquiryType,
-          message: payload.message.trim(),
+          message: payload.message.trim().slice(0, 4000),
           status: 'new',
           createdAt: serverTimestamp(),
         });

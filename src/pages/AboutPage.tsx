@@ -16,13 +16,23 @@ function isPlaceholderBracketedText(text: string): boolean {
 
 export function AboutPage() {
   const { triggerResumeAction } = useResume();
-  const { siteSettings, milestones, journalEntries } = useSiteData();
+  const { siteSettings, milestones, journalEntries, hikingEntries } = useSiteData();
 
   const publicMilestones = milestones.filter((m) => m.visibility !== 'hidden');
+  const featuredHike =
+    hikingEntries.find((h) => h.visibilityStatus !== 'hidden' && h.featured && h.imageUrl) ||
+    hikingEntries.find((h) => h.visibilityStatus !== 'hidden' && h.imageUrl);
   const mountainEntry = journalEntries.find(
-    (entry) => entry.slug === 'mountains-and-trail-memories' && entry.visibilityStatus !== 'hidden'
+    (entry) =>
+      (entry.subtype === 'Mountain Hike' || entry.slug === 'mountain-trails-and-summit-log') &&
+      entry.visibilityStatus !== 'hidden'
   );
-  const mountainPhoto = mountainEntry?.imageUrl || MOUNTAIN_TRAIL_PHOTO;
+  const mountainPhoto =
+    featuredHike?.imageUrl || mountainEntry?.imageUrl || MOUNTAIN_TRAIL_PHOTO;
+  const mountainCaption =
+    featuredHike?.photoCaption ||
+    mountainEntry?.visual?.caption ||
+    'Quiet mountain ridge trail — where I step away from screens to reset perspective.';
   const hasInstagramLink = isSafeHttpOrRelativeUrl(siteSettings.instagramUrl);
   const hasYoutubeLink = isSafeHttpOrRelativeUrl(siteSettings.youtubeUrl);
   const hasConfirmedEducation =
@@ -152,10 +162,7 @@ export function AboutPage() {
                 <EditorialVisual
                   variant="editorial-frame"
                   title="Mountain hiking trail"
-                  caption={
-                    mountainEntry?.visual?.caption ||
-                    'Quiet mountain ridge trail — where I step away from screens to reset perspective.'
-                  }
+                  caption={mountainCaption}
                   imageUrl={mountainPhoto}
                   hideTitle
                   className="min-h-[260px] sm:min-h-[340px] max-h-[420px]"

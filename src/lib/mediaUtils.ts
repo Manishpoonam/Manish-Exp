@@ -76,8 +76,7 @@ export async function compressImageForUpload(
         }
         ctx.drawImage(img, 0, 0, width, height);
 
-        const targetMime = file.type === 'image/png' ? 'image/webp' : 'image/webp';
-        let compressed = canvas.toDataURL(targetMime, quality);
+        let compressed = canvas.toDataURL('image/webp', quality);
         if (!compressed.startsWith('data:image/webp')) {
           compressed = canvas.toDataURL('image/jpeg', quality);
         }

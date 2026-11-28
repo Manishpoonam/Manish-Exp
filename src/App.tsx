@@ -7,29 +7,42 @@ import { ThemeProvider } from './components/ThemeContext';
 import { SiteDataProvider } from './context/SiteDataContext';
 import { MainLayout } from './layouts/MainLayout';
 import { HomePage } from './pages/HomePage';
-import { WorkPage } from './pages/WorkPage';
-import { WorkDetailPage } from './pages/WorkDetailPage';
-import { JournalPage } from './pages/JournalPage';
-import { JournalDetailPage } from './pages/JournalDetailPage';
-import { HikingPage } from './pages/HikingPage';
-import { HikingDetailPage } from './pages/HikingDetailPage';
-import { AboutPage } from './pages/AboutPage';
-import { ContactPage } from './pages/ContactPage';
 import { SITE_CONFIG } from './config/site';
 
+const WorkPage = lazy(() =>
+  import('./pages/WorkPage').then((mod) => ({ default: mod.WorkPage }))
+);
+const WorkDetailPage = lazy(() =>
+  import('./pages/WorkDetailPage').then((mod) => ({ default: mod.WorkDetailPage }))
+);
+const JournalPage = lazy(() =>
+  import('./pages/JournalPage').then((mod) => ({ default: mod.JournalPage }))
+);
+const JournalDetailPage = lazy(() =>
+  import('./pages/JournalDetailPage').then((mod) => ({ default: mod.JournalDetailPage }))
+);
+const HikingPage = lazy(() =>
+  import('./pages/HikingPage').then((mod) => ({ default: mod.HikingPage }))
+);
+const HikingDetailPage = lazy(() =>
+  import('./pages/HikingDetailPage').then((mod) => ({ default: mod.HikingDetailPage }))
+);
+const AboutPage = lazy(() =>
+  import('./pages/AboutPage').then((mod) => ({ default: mod.AboutPage }))
+);
+const ContactPage = lazy(() =>
+  import('./pages/ContactPage').then((mod) => ({ default: mod.ContactPage }))
+);
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((mod) => ({ default: mod.AdminPage }))
 );
 
-function AdminLoadingFallback() {
+function PageLoadingFallback() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] px-5 text-[var(--ink)]">
-      <div className="text-center">
-        <p className="font-mono text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-          Admin Console
-        </p>
-        <p className="mt-2 text-sm text-[var(--ink-secondary)]">Loading workspace…</p>
-      </div>
+      <p className="font-mono text-xs uppercase tracking-widest text-[var(--ink-muted)]">
+        Loading…
+      </p>
     </div>
   );
 }
@@ -77,26 +90,21 @@ export default function App() {
           <BrowserRouter>
             <SiteDataProvider>
               <ResumeProvider>
-                <Routes>
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/work" element={<WorkPage />} />
-                  <Route path="/work/:slug" element={<WorkDetailPage />} />
-                  <Route path="/journal" element={<JournalPage />} />
-                  <Route path="/journal/:slug" element={<JournalDetailPage />} />
-                  <Route path="/hiking" element={<HikingPage />} />
-                  <Route path="/hiking/:slug" element={<HikingDetailPage />} />
-                  <Route path="/about" element={<AboutPage />} />
-                  <Route path="/contact" element={<ContactPage />} />
-                  <Route
-                    path="/admin"
-                    element={
-                      <Suspense fallback={<AdminLoadingFallback />}>
-                        <AdminPage />
-                      </Suspense>
-                    }
-                  />
-                  <Route path="*" element={<NotFoundPage />} />
-                </Routes>
+                <Suspense fallback={<PageLoadingFallback />}>
+                  <Routes>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/work" element={<WorkPage />} />
+                    <Route path="/work/:slug" element={<WorkDetailPage />} />
+                    <Route path="/journal" element={<JournalPage />} />
+                    <Route path="/journal/:slug" element={<JournalDetailPage />} />
+                    <Route path="/hiking" element={<HikingPage />} />
+                    <Route path="/hiking/:slug" element={<HikingDetailPage />} />
+                    <Route path="/about" element={<AboutPage />} />
+                    <Route path="/contact" element={<ContactPage />} />
+                    <Route path="/admin" element={<AdminPage />} />
+                    <Route path="*" element={<NotFoundPage />} />
+                  </Routes>
+                </Suspense>
               </ResumeProvider>
             </SiteDataProvider>
           </BrowserRouter>

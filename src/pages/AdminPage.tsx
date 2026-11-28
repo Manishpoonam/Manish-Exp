@@ -133,6 +133,12 @@ export function AdminPage() {
           },
           body: JSON.stringify({ filename: file.name, base64Pdf }),
         });
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          throw new Error(
+            'Local server uploads are unavailable on static hosting (Cloudflare Pages). Please paste a durable HTTPS PDF link (e.g., Google Drive) instead.'
+          );
+        }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Resume upload failed');
         await refreshResumeStatus();
@@ -178,6 +184,12 @@ export function AdminPage() {
           },
           body: JSON.stringify({ name: assetName, dataUrl }),
         });
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          throw new Error(
+            'Local server uploads are unavailable on static hosting (Cloudflare Pages). Paste a durable HTTPS image URL (e.g., Cloudinary, Cloudflare R2, or Imgur) instead.'
+          );
+        }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Image upload failed');
         return data.imageUrl as string;

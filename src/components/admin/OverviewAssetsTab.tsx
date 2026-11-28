@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { LiveSiteSettings } from '../../context/SiteDataContext';
 import { isSafeHttpOrRelativeUrl } from '../../lib/mediaUtils';
+import { ResolvedImg } from '../ResolvedImg';
 import {
   FRONTEND_COVERAGE,
   INPUT_CLASS,
@@ -369,7 +370,7 @@ export function OverviewAssetsTab({
           <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
             <div className="h-24 w-20 shrink-0 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)]">
               {settingsDraft.portraitImageUrl ? (
-                <img
+                <ResolvedImg
                   src={settingsDraft.portraitImageUrl}
                   alt="Authentic portrait preview"
                   className="h-full w-full object-cover"
@@ -383,12 +384,12 @@ export function OverviewAssetsTab({
 
             <div className="flex-1 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2.5">
-                <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)]">
+                <label className="inline-flex min-h-10 cursor-pointer touch-manipulation select-none items-center gap-2 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)]">
                   <Upload className="h-3.5 w-3.5" />
                   <span>{busy ? 'Uploading...' : 'Upload Portrait'}</span>
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept="image/*"
                     disabled={busy}
                     onChange={onPortraitUpload}
                     className="sr-only"

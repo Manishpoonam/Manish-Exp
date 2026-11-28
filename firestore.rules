@@ -508,6 +508,16 @@ service cloud.firestore {
         data.updatedAt == request.time;
     }
 
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['id', 'dataUrl', 'contentType', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'dataUrl', 'contentType', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidString(data.dataUrl, 30, 320000) &&
+        data.dataUrl.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$') &&
+        data.contentType in ['image/webp', 'image/jpeg', 'image/png'] &&
+        data.updatedAt == request.time;
+    }
+
     // Bootstrapped connection check document
     match /test/connection {
       allow get: if true;
@@ -586,6 +596,15 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(bookId) && isValidBookEntry(incoming()) && incoming().id == bookId;
       allow update: if isAdmin() && isValidId(bookId) && isValidBookEntry(incoming()) && incoming().id == existing().id;
       allow delete: if isAdmin() && isValidId(bookId);
+    }
+
+    // Uploaded Compressed Media Assets (Public single-doc get by ID; Admin-only list/write)
+    match /mediaAssets/{assetId} {
+      allow get: if isValidId(assetId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(assetId) && isValidMediaAsset(incoming()) && incoming().id == assetId;
+      allow update: if isAdmin() && isValidId(assetId) && isValidMediaAsset(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(assetId);
     }
   }
 }

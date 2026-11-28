@@ -334,6 +334,18 @@
         "sortOrder",
         "updatedAt"
       ]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Compressed image asset uploaded from desktop or mobile Admin CMS, stored independently and fetched lazily by ID.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dataUrl": { "type": "string", "minLength": 30, "maxLength": 320000 },
+        "contentType": { "type": "string", "enum": ["image/webp", "image/jpeg", "image/png"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "dataUrl", "contentType", "updatedAt"]
     }
   },
   "firestore": {
@@ -368,6 +380,10 @@
     "/books/{bookId}": {
       "schema": { "$ref": "#/entities/BookEntry" },
       "description": "Bookshelf entries inside Journal with title, author, status (reading or finished), and personal reflections. Public read when visibility == 'public', Admin full CRUD."
+    },
+    "/mediaAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Compressed uploaded image assets fetched lazily by exact document ID. Public single-doc get, Admin-only list and write."
     }
   }
 }

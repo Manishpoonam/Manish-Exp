@@ -10,6 +10,7 @@ import {
 } from '../../content/hiking';
 import { createEmptyHikingEntry, INPUT_CLASS, LABEL_CLASS } from './adminTypes';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+import { ResolvedImg } from '../ResolvedImg';
 
 interface HikingTabProps {
   busy: boolean;
@@ -69,13 +70,17 @@ export function HikingTab({
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file || !editing) return;
-    const url = await onUploadImage(file, `hiking-${editing.slug || 'summit'}`);
-    if (url) {
-      setEditing((prev) => (prev ? { ...prev, imageUrl: url } : null));
-      onNotify('ok', 'Summit photo compressed and uploaded. Click Save Climb to publish.');
+    try {
+      const url = await onUploadImage(file, `hiking-${editing.slug || 'summit'}`);
+      if (url) {
+        setEditing((prev) => (prev ? { ...prev, imageUrl: url } : null));
+        onNotify('ok', 'Summit photo optimized and saved to cloud. Click Save Climb to publish.');
+      }
+    } finally {
+      inputEl.value = '';
     }
   };
 
@@ -378,12 +383,12 @@ export function HikingTab({
                     placeholder="https://... or /uploads/..."
                     className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
                   />
-                  <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]">
+                  <label className="inline-flex min-h-10 shrink-0 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]">
                     <Upload className="h-3.5 w-3.5" />
                     <span>Upload</span>
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/webp"
+                      accept="image/*"
                       disabled={busy}
                       onChange={handlePhotoUpload}
                       className="sr-only"
@@ -405,7 +410,7 @@ export function HikingTab({
 
               {(editing.imageUrl || editing.defaultImageUrl) && (
                 <div className="sm:col-span-3">
-                  <img
+                  <ResolvedImg
                     src={editing.imageUrl || editing.defaultImageUrl}
                     alt={editing.mountainName || 'Mountain preview'}
                     className="h-36 w-full max-w-xs rounded-lg border border-[var(--border)] object-cover"
@@ -500,7 +505,7 @@ export function HikingTab({
               >
                 <div className="flex min-w-0 flex-1 items-start gap-4">
                   {(hike.imageUrl || hike.defaultImageUrl) && (
-                    <img
+                    <ResolvedImg
                       src={hike.imageUrl || hike.defaultImageUrl}
                       alt={hike.mountainName}
                       className="hidden h-16 w-24 shrink-0 rounded-lg border border-[var(--border)] object-cover sm:block"

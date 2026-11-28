@@ -7,6 +7,7 @@ import { JournalCard } from '../components/JournalCard';
 import { EditorialVisual } from '../components/EditorialVisual';
 import { LightboxModal } from '../components/LightboxModal';
 import { MediaEmbedCard } from '../components/MediaEmbedCard';
+import { ResolvedImg } from '../components/ResolvedImg';
 import { Reveal } from '../components/Reveal';
 import { useSiteData, type LiveJournalEntry } from '../context/SiteDataContext';
 import { isSafeHttpOrRelativeUrl } from '../lib/mediaUtils';
@@ -351,7 +352,7 @@ export function JournalPage() {
                       >
                         <div className="flex items-start gap-5">
                           {hasCover ? (
-                            <img
+                            <ResolvedImg
                               src={book.coverImageUrl}
                               alt={`${book.title} cover`}
                               loading="lazy"

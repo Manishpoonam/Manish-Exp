@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useResolvedMediaUrl } from '../lib/mediaStore';
 
 interface EditorialVisualProps {
   variant: 'portrait-placeholder' | 'project' | 'sketch-study' | 'editorial-frame';
@@ -188,24 +189,35 @@ export function EditorialVisual({
   className = '',
 }: EditorialVisualProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const showImage = Boolean(imageUrl && imageUrl.trim().length > 0 && !imgFailed);
+  const resolvedImageUrl = useResolvedMediaUrl(imageUrl);
+  const hasRawImage = Boolean(imageUrl && imageUrl.trim().length > 0);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [imageUrl]);
+
+  const showImage = Boolean(hasRawImage && !imgFailed);
 
   // Flex-column container guarantees captions are never clipped inside fixed-height frames
-  if (showImage && imageUrl) {
+  if (showImage) {
     return (
       <figure
         className={`relative flex flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] ${className}`}
       >
         <div className="min-h-0 flex-1 overflow-hidden">
-          <img
-            src={imageUrl}
-            alt={title}
-            loading={priority ? 'eager' : 'lazy'}
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover transition-transform duration-500 ease-out"
-          />
+          {resolvedImageUrl ? (
+            <img
+              src={resolvedImageUrl}
+              alt={title}
+              loading={priority ? 'eager' : 'lazy'}
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="h-full w-full object-cover transition-transform duration-500 ease-out"
+            />
+          ) : (
+            <div className="h-full w-full animate-pulse bg-[var(--surface-subtle)]" />
+          )}
         </div>
         {caption && (
           <figcaption className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs leading-relaxed text-[var(--ink-secondary)]">

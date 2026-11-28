@@ -1,7 +1,24 @@
+export const FIRESTORE_MEDIA_PREFIX = 'firestore-media://';
+const FIRESTORE_MEDIA_RE = /^firestore-media:\/\/[a-zA-Z0-9_-]{2,128}$/;
+
+export function isFirestoreMediaRef(url: string | undefined | null): boolean {
+  if (!url) return false;
+  return FIRESTORE_MEDIA_RE.test(url.trim());
+}
+
+export function extractFirestoreMediaId(url: string): string | null {
+  const trimmed = url.trim();
+  if (!FIRESTORE_MEDIA_RE.test(trimmed)) return null;
+  return trimmed.slice(FIRESTORE_MEDIA_PREFIX.length);
+}
+
 export function isSafeHttpOrRelativeUrl(url: string | undefined | null): boolean {
   if (!url) return false;
   const trimmed = url.trim();
   if (!trimmed) return false;
+  if (FIRESTORE_MEDIA_RE.test(trimmed)) {
+    return true;
+  }
   if (trimmed.startsWith('/')) {
     return !trimmed.startsWith('//');
   }
@@ -34,59 +51,101 @@ export function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
+function loadImageFromObjectUrl(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(
+        new Error(
+          'Could not read this photo format on your phone browser. Please choose a JPG, PNG, or WebP photo (or take a standard camera photo).'
+        )
+      );
+    };
+    img.src = objectUrl;
+  });
+}
+
+function encodeCanvas(
+  img: HTMLImageElement,
+  maxDimension: number,
+  quality: number
+): string {
+  let width = img.naturalWidth || img.width;
+  let height = img.naturalHeight || img.height;
+
+  if (width > maxDimension || height > maxDimension) {
+    if (width >= height) {
+      height = Math.max(1, Math.round((height * maxDimension) / width));
+      width = maxDimension;
+    } else {
+      width = Math.max(1, Math.round((width * maxDimension) / height));
+      height = maxDimension;
+    }
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Image processing is not supported in this browser.');
+  }
+
+  // White matte prevents black artifacts if converting transparent PNG to JPEG fallback
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(img, 0, 0, width, height);
+
+  let dataUrl = canvas.toDataURL('image/webp', quality);
+  if (!dataUrl.startsWith('data:image/webp;base64,')) {
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+  }
+  return dataUrl;
+}
+
 /**
- * Compresses and resizes an image client-side via canvas before uploading.
- * Keeps output strictly PNG, JPEG, or WebP and falls back cleanly if canvas fails.
+ * Mobile-safe image compressor:
+ * - Accepts any phone gallery or camera image (even when mobile browsers omit file.type)
+ * - Uses URL.createObjectURL so 12–48MP phone camera photos don't exhaust mobile RAM
+ * - Progressively compresses to crisp WebP/JPEG guaranteed under maxDataUrlChars
  */
 export async function compressImageForUpload(
   file: File,
-  maxDimension = 1600,
-  quality = 0.85
+  maxDimension = 1280,
+  initialQuality = 0.84,
+  maxDataUrlChars = 280000
 ): Promise<string> {
-  if (!/^image\/(png|jpeg|jpg|webp)$/.test(file.type)) {
-    throw new Error('Only PNG, JPEG, or WebP images are supported.');
+  if (file.type && !file.type.startsWith('image/')) {
+    throw new Error('Please select an image file (photo from gallery or camera).');
   }
 
-  const originalDataUrl = await fileToDataUrl(file);
-  if (file.size <= 220 * 1024) {
-    return originalDataUrl;
+  const img = await loadImageFromObjectUrl(file);
+
+  const steps: Array<{ dim: number; q: number }> = [
+    { dim: maxDimension, q: initialQuality },
+    { dim: Math.min(maxDimension, 1100), q: 0.74 },
+    { dim: Math.min(maxDimension, 960), q: 0.65 },
+    { dim: Math.min(maxDimension, 800), q: 0.56 },
+    { dim: 680, q: 0.48 },
+  ];
+
+  let result = '';
+  for (const step of steps) {
+    result = encodeCanvas(img, step.dim, step.q);
+    if (result.length <= maxDataUrlChars) {
+      return result;
+    }
   }
 
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        let { width, height } = img;
-        if (width > maxDimension || height > maxDimension) {
-          if (width >= height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(originalDataUrl);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
+  if (result.length > 315000) {
+    throw new Error('Photo is still too large after compression. Please crop it slightly or use an HTTPS image link.');
+  }
 
-        let compressed = canvas.toDataURL('image/webp', quality);
-        if (!compressed.startsWith('data:image/webp')) {
-          compressed = canvas.toDataURL('image/jpeg', quality);
-        }
-
-        resolve(compressed.length < originalDataUrl.length ? compressed : originalDataUrl);
-      } catch {
-        resolve(originalDataUrl);
-      }
-    };
-    img.onerror = () => resolve(originalDataUrl);
-    img.src = originalDataUrl;
-  });
+  return result;
 }

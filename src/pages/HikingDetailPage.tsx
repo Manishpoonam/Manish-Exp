@@ -14,6 +14,7 @@ import {
 import { motion, useReducedMotion, useScroll } from 'motion/react';
 import { MainLayout } from '../layouts/MainLayout';
 import { EditorialVisual } from '../components/EditorialVisual';
+import { ResolvedImg } from '../components/ResolvedImg';
 import { useSiteData } from '../context/SiteDataContext';
 import { isSafeExternalHttpUrl } from '../lib/mediaUtils';
 
@@ -318,7 +319,7 @@ export function HikingDetailPage() {
               </button>
             </div>
             <div className="mt-5">
-              <img
+              <ResolvedImg
                 src={coverImage}
                 alt={hike.photoCaption || hike.mountainName}
                 className="max-h-[68vh] w-full rounded-lg object-contain"

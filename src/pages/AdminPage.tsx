@@ -14,6 +14,7 @@ import {
 import { OWNER_ADMIN_EMAIL } from '../lib/firebase';
 import { useResume } from '../components/ResumeContext';
 import { compressImageForUpload, fileToDataUrl } from '../lib/mediaUtils';
+import { saveMediaAssetToFirestore } from '../lib/mediaStore';
 import { NAV_TABS, type AdminTab } from '../components/admin/adminTypes';
 import { OverviewAssetsTab } from '../components/admin/OverviewAssetsTab';
 import { InboxTab } from '../components/admin/InboxTab';
@@ -174,25 +175,9 @@ export function AdminPage() {
     async (file: File, assetName: string): Promise<string | null> => {
       setBusy(true);
       try {
-        const token = await getIdToken();
-        const dataUrl = await compressImageForUpload(file, 1600, 0.85);
-        const res = await fetch('/api/admin/media', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ name: assetName, dataUrl }),
-        });
-        const contentType = res.headers.get('content-type') || '';
-        if (!contentType.includes('application/json')) {
-          throw new Error(
-            'Local server uploads are unavailable on static hosting (Cloudflare Pages). Paste a durable HTTPS image URL (e.g., Cloudinary, Cloudflare R2, or Imgur) instead.'
-          );
-        }
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Image upload failed');
-        return data.imageUrl as string;
+        const dataUrl = await compressImageForUpload(file, 1280, 0.84, 280000);
+        const mediaRef = await saveMediaAssetToFirestore(assetName, dataUrl);
+        return mediaRef;
       } catch (err) {
         notify('err', err instanceof Error ? err.message : 'Image upload failed.');
         return null;
@@ -200,20 +185,24 @@ export function AdminPage() {
         setBusy(false);
       }
     },
-    [getIdToken, notify]
+    [notify]
   );
 
   const handlePortraitUpload = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      e.target.value = '';
+      const inputEl = e.target;
+      const file = inputEl.files?.[0];
       if (!file) return;
-      const url = await handleUploadImageAsset(file, 'manish-portrait');
-      if (url) {
-        const next = { ...settingsDraft, portraitImageUrl: url };
-        setSettingsDraft(next);
-        await saveSiteSettings(next);
-        notify('ok', 'Authentic portrait optimized, uploaded, and saved.');
+      try {
+        const url = await handleUploadImageAsset(file, 'manish-portrait');
+        if (url) {
+          const next = { ...settingsDraft, portraitImageUrl: url };
+          setSettingsDraft(next);
+          await saveSiteSettings(next);
+          notify('ok', 'Authentic portrait optimized and saved to cloud.');
+        }
+      } finally {
+        inputEl.value = '';
       }
     },
     [handleUploadImageAsset, settingsDraft, saveSiteSettings, notify]

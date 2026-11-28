@@ -66,21 +66,25 @@ export function WorkProjectsTab({
   };
 
   const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file || !editing) return;
-    const url = await onUploadImage(file, `project-${editing.slug || 'cover'}`);
-    if (url) {
-      setEditing((prev) =>
-        prev
-          ? {
-              ...prev,
-              imageUrl: url,
-              visual: { ...prev.visual, isPlaceholder: false },
-            }
-          : null
-      );
-      onNotify('ok', 'Project cover uploaded (compressed client-side). Remember to save.');
+    try {
+      const url = await onUploadImage(file, `project-${editing.slug || 'cover'}`);
+      if (url) {
+        setEditing((prev) =>
+          prev
+            ? {
+                ...prev,
+                imageUrl: url,
+                visual: { ...prev.visual, isPlaceholder: false },
+              }
+            : null
+        );
+        onNotify('ok', 'Project cover optimized and saved to cloud. Remember to save project.');
+      }
+    } finally {
+      inputEl.value = '';
     }
   };
 
@@ -250,12 +254,12 @@ export function WorkProjectsTab({
                     placeholder="https://... or /uploads/..."
                     className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
                   />
-                  <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]">
+                  <label className="inline-flex min-h-10 shrink-0 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]">
                     <Upload className="h-3.5 w-3.5" />
                     <span>Upload</span>
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/webp"
+                      accept="image/*"
                       disabled={busy}
                       onChange={handleCoverUpload}
                       className="sr-only"

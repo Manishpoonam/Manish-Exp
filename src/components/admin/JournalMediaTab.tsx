@@ -18,6 +18,7 @@ import {
   LABEL_CLASS,
 } from './adminTypes';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+import { ResolvedImg } from '../ResolvedImg';
 
 interface JournalMediaTabProps {
   busy: boolean;
@@ -117,26 +118,30 @@ export function JournalMediaTab({
   };
 
   const handleEntryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file || !editingEntry) return;
-    const url = await onUploadImage(file, `journal-${editingEntry.slug || 'visual'}`);
-    if (url) {
-      setEditingEntry((prev) =>
-        prev
-          ? {
-              ...prev,
-              imageUrl: url,
-              visual: {
-                kind: prev.formatGroup === 'Creative Work' ? 'sketch-study' : 'editorial-frame',
-                caption: prev.visual?.caption || '',
-                isPlaceholder: false,
-                tone: prev.visual?.tone || 'sage',
-              },
-            }
-          : null
-      );
-      onNotify('ok', 'Journal image uploaded (compressed client-side). Remember to save.');
+    try {
+      const url = await onUploadImage(file, `journal-${editingEntry.slug || 'visual'}`);
+      if (url) {
+        setEditingEntry((prev) =>
+          prev
+            ? {
+                ...prev,
+                imageUrl: url,
+                visual: {
+                  kind: prev.formatGroup === 'Creative Work' ? 'sketch-study' : 'editorial-frame',
+                  caption: prev.visual?.caption || '',
+                  isPlaceholder: false,
+                  tone: prev.visual?.tone || 'sage',
+                },
+              }
+            : null
+        );
+        onNotify('ok', 'Journal photo optimized and saved to cloud. Remember to save entry.');
+      }
+    } finally {
+      inputEl.value = '';
     }
   };
 
@@ -164,13 +169,17 @@ export function JournalMediaTab({
   };
 
   const handleBookCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file || !editingBook) return;
-    const url = await onUploadImage(file, `book-${editingBook.id || 'cover'}`);
-    if (url) {
-      setEditingBook((prev) => (prev ? { ...prev, coverImageUrl: url } : null));
-      onNotify('ok', 'Book cover uploaded (compressed client-side). Remember to save.');
+    try {
+      const url = await onUploadImage(file, `book-${editingBook.id || 'cover'}`);
+      if (url) {
+        setEditingBook((prev) => (prev ? { ...prev, coverImageUrl: url } : null));
+        onNotify('ok', 'Book cover optimized and saved to cloud. Remember to save book.');
+      }
+    } finally {
+      inputEl.value = '';
     }
   };
 
@@ -433,12 +442,12 @@ export function JournalMediaTab({
                       placeholder="https://... or /uploads/..."
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
                     />
-                    <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]">
+                    <label className="inline-flex min-h-10 shrink-0 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]">
                       <Upload className="h-3.5 w-3.5" />
                       <span>Upload</span>
                       <input
                         type="file"
-                        accept="image/png,image/jpeg,image/webp"
+                        accept="image/*"
                         disabled={busy}
                         onChange={handleEntryImageUpload}
                         className="sr-only"
@@ -497,7 +506,7 @@ export function JournalMediaTab({
                 </div>
                 {editingEntry.imageUrl && (
                   <div className="sm:col-span-3">
-                    <img
+                    <ResolvedImg
                       src={editingEntry.imageUrl}
                       alt={editingEntry.title || 'Uploaded preview'}
                       className="h-36 w-full max-w-xs rounded-lg border border-[var(--border)] object-cover"
@@ -856,11 +865,11 @@ export function JournalMediaTab({
                     placeholder="https://... or upload"
                     className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
                   />
-                  <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]">
+                  <label className="inline-flex min-h-10 shrink-0 cursor-pointer touch-manipulation select-none items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]">
                     <Upload className="h-3.5 w-3.5" />
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/webp"
+                      accept="image/*"
                       disabled={busy}
                       onChange={handleBookCoverUpload}
                       className="sr-only"

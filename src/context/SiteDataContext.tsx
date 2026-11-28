@@ -53,6 +53,11 @@ import {
   type HikingDifficulty,
   type HikingEntry,
 } from '../content/hiking';
+import {
+  DEFAULT_BOOK_ENTRIES,
+  type BookEntry,
+  type BookReadingStatus,
+} from '../content/books';
 
 export interface LiveSiteSettings {
   ownerName: string;
@@ -114,6 +119,10 @@ export interface LiveExternalMedia extends ExternalMediaHighlight {
 
 export interface LiveHikingEntry extends HikingEntry {
   visibilityStatus: 'published' | 'hidden';
+}
+
+export interface LiveBookEntry extends BookEntry {
+  visibility: 'public' | 'hidden';
 }
 
 export interface ContactEnquiryRecord {
@@ -238,6 +247,13 @@ function buildDefaultHiking(): LiveHikingEntry[] {
     ...h,
     visibilityStatus: 'published',
     imageUrl: '',
+  }));
+}
+
+function buildDefaultBooks(): LiveBookEntry[] {
+  return DEFAULT_BOOK_ENTRIES.map((b) => ({
+    ...b,
+    visibility: 'public',
   }));
 }
 
@@ -468,6 +484,22 @@ function mapHikingDoc(id: string, d: DocumentData): LiveHikingEntry {
   };
 }
 
+function mapBookDoc(id: string, d: DocumentData): LiveBookEntry {
+  const readingStatus: BookReadingStatus =
+    d.readingStatus === 'finished' ? 'finished' : 'reading';
+  return {
+    id: String(d.id || id),
+    title: String(d.title || ''),
+    author: String(d.author || ''),
+    readingStatus,
+    reflections: String(d.reflections || ''),
+    dateLabel: typeof d.dateLabel === 'string' ? d.dateLabel : '',
+    coverImageUrl: typeof d.coverImageUrl === 'string' ? d.coverImageUrl : '',
+    visibility: d.visibility === 'hidden' ? 'hidden' : 'public',
+    sortOrder: typeof d.sortOrder === 'number' ? d.sortOrder : 50,
+  };
+}
+
 interface SiteDataContextValue {
   authReady: boolean;
   user: User | null;
@@ -482,6 +514,7 @@ interface SiteDataContextValue {
   milestones: LiveMilestone[];
   externalMedia: LiveExternalMedia[];
   hikingEntries: LiveHikingEntry[];
+  books: LiveBookEntry[];
   contactMessages: ContactEnquiryRecord[];
 
   hasFirestoreSettings: boolean;
@@ -490,6 +523,7 @@ interface SiteDataContextValue {
   firestoreMilestoneCount: number;
   firestoreMediaCount: number;
   firestoreHikingCount: number;
+  firestoreBookCount: number;
 
   seedDefaultsToFirestore: () => Promise<void>;
   saveSiteSettings: (settings: LiveSiteSettings) => Promise<void>;
@@ -503,6 +537,8 @@ interface SiteDataContextValue {
   deleteExternalMedia: (id: string) => Promise<void>;
   upsertHikingEntry: (entry: LiveHikingEntry) => Promise<void>;
   deleteHikingEntry: (slug: string) => Promise<void>;
+  upsertBook: (book: LiveBookEntry) => Promise<void>;
+  deleteBook: (id: string) => Promise<void>;
   submitContactToFirestore: (payload: {
     name: string;
     email: string;
@@ -537,6 +573,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   const [externalMedia, setExternalMedia] =
     useState<LiveExternalMedia[]>(buildDefaultExternalMedia);
   const [hikingEntries, setHikingEntries] = useState<LiveHikingEntry[]>(buildDefaultHiking);
+  const [books, setBooks] = useState<LiveBookEntry[]>(buildDefaultBooks);
   const [contactMessages, setContactMessages] = useState<ContactEnquiryRecord[]>([]);
 
   const [hasFirestoreSettings, setHasFirestoreSettings] = useState(false);
@@ -545,6 +582,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   const [firestoreMilestoneCount, setFirestoreMilestoneCount] = useState(0);
   const [firestoreMediaCount, setFirestoreMediaCount] = useState(0);
   const [firestoreHikingCount, setFirestoreHikingCount] = useState(0);
+  const [firestoreBookCount, setFirestoreBookCount] = useState(0);
 
   const isAdmin = Boolean(
     user && user.email === OWNER_ADMIN_EMAIL && user.emailVerified === true
@@ -575,70 +613,85 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
         getDocs(query(collection(db, 'milestones'), where('visibility', '==', 'public'))),
         getDocs(query(collection(db, 'externalMedia'), where('visibility', '==', 'public'))),
         getDocs(query(collection(db, 'hiking'), where('status', '==', 'published'))),
-      ]).then(([settingsRes, projectsRes, journalRes, milestonesRes, mediaRes, hikingRes]) => {
-        if (cancelled) return;
+        getDocs(query(collection(db, 'books'), where('visibility', '==', 'public'))),
+      ]).then(
+        ([settingsRes, projectsRes, journalRes, milestonesRes, mediaRes, hikingRes, booksRes]) => {
+          if (cancelled) return;
 
-        if (settingsRes.status === 'fulfilled' && settingsRes.value.exists()) {
-          setHasFirestoreSettings(true);
-          setSiteSettings(mapSiteSettingsDoc(settingsRes.value.data()));
-        } else {
-          setHasFirestoreSettings(false);
-        }
+          if (settingsRes.status === 'fulfilled' && settingsRes.value.exists()) {
+            setHasFirestoreSettings(true);
+            setSiteSettings(mapSiteSettingsDoc(settingsRes.value.data()));
+          } else {
+            setHasFirestoreSettings(false);
+          }
 
-        if (projectsRes.status === 'fulfilled') {
-          const snap = projectsRes.value;
-          setFirestoreProjectCount(snap.size);
-          setProjects(
-            snap.empty
-              ? buildDefaultProjects()
-              : snap.docs.map((d) => mapProjectDoc(d.id, d.data()))
-          );
-        }
+          if (projectsRes.status === 'fulfilled') {
+            const snap = projectsRes.value;
+            setFirestoreProjectCount(snap.size);
+            setProjects(
+              snap.empty
+                ? buildDefaultProjects()
+                : snap.docs.map((d) => mapProjectDoc(d.id, d.data()))
+            );
+          }
 
-        if (journalRes.status === 'fulfilled') {
-          const snap = journalRes.value;
-          setFirestoreJournalCount(snap.size);
-          setJournalEntries(
-            snap.empty
-              ? buildDefaultJournal()
-              : snap.docs.map((d) => mapJournalDoc(d.id, d.data()))
-          );
-        }
+          if (journalRes.status === 'fulfilled') {
+            const snap = journalRes.value;
+            setFirestoreJournalCount(snap.size);
+            setJournalEntries(
+              snap.empty
+                ? buildDefaultJournal()
+                : snap.docs.map((d) => mapJournalDoc(d.id, d.data()))
+            );
+          }
 
-        if (milestonesRes.status === 'fulfilled') {
-          const snap = milestonesRes.value;
-          setFirestoreMilestoneCount(snap.size);
-          setMilestones(
-            snap.empty
-              ? buildDefaultMilestones()
-              : snap.docs
-                  .map((d) => mapMilestoneDoc(d.id, d.data()))
-                  .sort((a, b) => a.sortOrder - b.sortOrder)
-          );
-        }
+          if (milestonesRes.status === 'fulfilled') {
+            const snap = milestonesRes.value;
+            setFirestoreMilestoneCount(snap.size);
+            setMilestones(
+              snap.empty
+                ? buildDefaultMilestones()
+                : snap.docs
+                    .map((d) => mapMilestoneDoc(d.id, d.data()))
+                    .sort((a, b) => a.sortOrder - b.sortOrder)
+            );
+          }
 
-        if (mediaRes.status === 'fulfilled') {
-          const snap = mediaRes.value;
-          setFirestoreMediaCount(snap.size);
-          setExternalMedia(
-            snap.empty
-              ? buildDefaultExternalMedia()
-              : snap.docs.map((d) => mapExternalMediaDoc(d.id, d.data()))
-          );
-        }
+          if (mediaRes.status === 'fulfilled') {
+            const snap = mediaRes.value;
+            setFirestoreMediaCount(snap.size);
+            setExternalMedia(
+              snap.empty
+                ? buildDefaultExternalMedia()
+                : snap.docs.map((d) => mapExternalMediaDoc(d.id, d.data()))
+            );
+          }
 
-        if (hikingRes.status === 'fulfilled') {
-          const snap = hikingRes.value;
-          setFirestoreHikingCount(snap.size);
-          setHikingEntries(
-            snap.empty
-              ? buildDefaultHiking()
-              : snap.docs
-                  .map((d) => mapHikingDoc(d.id, d.data()))
-                  .sort((a, b) => a.sortOrder - b.sortOrder)
-          );
+          if (hikingRes.status === 'fulfilled') {
+            const snap = hikingRes.value;
+            setFirestoreHikingCount(snap.size);
+            setHikingEntries(
+              snap.empty
+                ? buildDefaultHiking()
+                : snap.docs
+                    .map((d) => mapHikingDoc(d.id, d.data()))
+                    .sort((a, b) => a.sortOrder - b.sortOrder)
+            );
+          }
+
+          if (booksRes.status === 'fulfilled') {
+            const snap = booksRes.value;
+            setFirestoreBookCount(snap.size);
+            setBooks(
+              snap.empty
+                ? buildDefaultBooks()
+                : snap.docs
+                    .map((d) => mapBookDoc(d.id, d.data()))
+                    .sort((a, b) => a.sortOrder - b.sortOrder)
+            );
+          }
         }
-      });
+      );
 
       return () => {
         cancelled = true;
@@ -723,6 +776,21 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
           );
         },
         (error) => console.warn('Hiking snapshot warning:', error.message)
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'books')),
+        (snap) => {
+          setFirestoreBookCount(snap.size);
+          setBooks(
+            snap.docs
+              .map((d) => mapBookDoc(d.id, d.data()))
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+          );
+        },
+        (error) => console.warn('Books snapshot warning:', error.message)
       )
     );
 
@@ -1017,6 +1085,34 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const upsertBook = useCallback(async (book: LiveBookEntry) => {
+    const cleanId = book.id.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    try {
+      await setDoc(doc(db, 'books', cleanId), {
+        id: cleanId,
+        title: book.title.trim().slice(0, 200),
+        author: book.author.trim().slice(0, 160),
+        readingStatus: book.readingStatus === 'finished' ? 'finished' : 'reading',
+        reflections: book.reflections.trim().slice(0, 2500),
+        dateLabel: (book.dateLabel || '').trim().slice(0, 80),
+        coverImageUrl: (book.coverImageUrl || '').trim().slice(0, 1000),
+        visibility: book.visibility === 'hidden' ? 'hidden' : 'public',
+        sortOrder: Number(book.sortOrder) || 10,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `books/${cleanId}`);
+    }
+  }, []);
+
+  const deleteBook = useCallback(async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'books', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `books/${id}`);
+    }
+  }, []);
+
   const submitContactToFirestore = useCallback(
     async (payload: { name: string; email: string; enquiryType: string; message: string }) => {
       try {
@@ -1190,6 +1286,22 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
           });
         }
       }
+      if (firestoreBookCount === 0) {
+        for (const book of buildDefaultBooks()) {
+          batch.set(doc(db, 'books', book.id), {
+            id: book.id,
+            title: book.title,
+            author: book.author,
+            readingStatus: book.readingStatus,
+            reflections: book.reflections,
+            dateLabel: book.dateLabel || '',
+            coverImageUrl: book.coverImageUrl || '',
+            visibility: book.visibility,
+            sortOrder: book.sortOrder,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
       await batch.commit();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'seedDefaultsBatch');
@@ -1201,6 +1313,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     firestoreMilestoneCount,
     firestoreMediaCount,
     firestoreHikingCount,
+    firestoreBookCount,
   ]);
 
   const contextValue = useMemo<SiteDataContextValue>(
@@ -1217,6 +1330,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       milestones,
       externalMedia,
       hikingEntries,
+      books,
       contactMessages,
       hasFirestoreSettings,
       firestoreProjectCount,
@@ -1224,6 +1338,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       firestoreMilestoneCount,
       firestoreMediaCount,
       firestoreHikingCount,
+      firestoreBookCount,
       seedDefaultsToFirestore,
       saveSiteSettings,
       upsertProject,
@@ -1236,6 +1351,8 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       deleteExternalMedia,
       upsertHikingEntry,
       deleteHikingEntry,
+      upsertBook,
+      deleteBook,
       submitContactToFirestore,
       updateContactStatus,
       deleteContactMessage,
@@ -1253,6 +1370,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       milestones,
       externalMedia,
       hikingEntries,
+      books,
       contactMessages,
       hasFirestoreSettings,
       firestoreProjectCount,
@@ -1260,6 +1378,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       firestoreMilestoneCount,
       firestoreMediaCount,
       firestoreHikingCount,
+      firestoreBookCount,
       seedDefaultsToFirestore,
       saveSiteSettings,
       upsertProject,
@@ -1272,6 +1391,8 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       deleteExternalMedia,
       upsertHikingEntry,
       deleteHikingEntry,
+      upsertBook,
+      deleteBook,
       submitContactToFirestore,
       updateContactStatus,
       deleteContactMessage,

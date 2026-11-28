@@ -473,6 +473,41 @@ service cloud.firestore {
         data.updatedAt == request.time;
     }
 
+    function isValidBookEntry(data) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'author',
+          'readingStatus',
+          'reflections',
+          'visibility',
+          'sortOrder',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'title',
+          'author',
+          'readingStatus',
+          'reflections',
+          'dateLabel',
+          'coverImageUrl',
+          'visibility',
+          'sortOrder',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.author, 1, 160) &&
+        data.readingStatus in ['reading', 'finished'] &&
+        isValidString(data.reflections, 5, 2500) &&
+        isOptionalString(data, 'dateLabel', 80) &&
+        isOptionalString(data, 'coverImageUrl', 1000) &&
+        data.visibility in ['public', 'hidden'] &&
+        data.sortOrder is number &&
+        data.updatedAt == request.time;
+    }
+
     // Bootstrapped connection check document
     match /test/connection {
       allow get: if true;
@@ -542,6 +577,15 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(hikeId) && isValidHikingEntry(incoming()) && incoming().slug == hikeId;
       allow update: if isAdmin() && isValidId(hikeId) && isValidHikingEntry(incoming()) && incoming().slug == existing().slug;
       allow delete: if isAdmin() && isValidId(hikeId);
+    }
+
+    // Journal Bookshelf (Reading & Finished Books with Reflections)
+    match /books/{bookId} {
+      allow get: if isValidId(bookId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if existing().visibility == 'public' || isAdmin();
+      allow create: if isAdmin() && isValidId(bookId) && isValidBookEntry(incoming()) && incoming().id == bookId;
+      allow update: if isAdmin() && isValidId(bookId) && isValidBookEntry(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(bookId);
     }
   }
 }

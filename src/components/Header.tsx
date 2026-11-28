@@ -4,7 +4,6 @@ import { Menu, Moon, Sun, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PRIMARY_NAV } from '../config/navigation';
 import { useSiteData } from '../context/SiteDataContext';
-import { ResumeActionLabel, useResume } from './ResumeContext';
 import { useTheme } from './ThemeContext';
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -12,7 +11,6 @@ const EASE_IN_OUT: [number, number, number, number] = [0.4, 0, 0.2, 1];
 
 export function Header() {
   const location = useLocation();
-  const { triggerResumeAction } = useResume();
   const { siteSettings } = useSiteData();
   const { theme, toggleTheme } = useTheme();
   const shouldReduceMotion = useReducedMotion();
@@ -76,8 +74,8 @@ export function Header() {
             {siteSettings.ownerName}
           </Link>
 
-          {/* Zone 2: Five concise single-line navigation links */}
-          <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-7 lg:gap-8">
+          {/* Zone 2: Concise single-line navigation links */}
+          <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-5 lg:gap-7">
             {PRIMARY_NAV.map((item) => {
               const active = isNavActive(item.path);
               return (
@@ -103,7 +101,7 @@ export function Header() {
             })}
           </nav>
 
-          {/* Zone 3: Lightweight borderless theme toggle + Résumé utility */}
+          {/* Zone 3: Lightweight borderless theme toggle */}
           <div className="hidden md:flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -117,13 +115,6 @@ export function Header() {
               ) : (
                 <Sun className="h-4 w-4" aria-hidden="true" />
               )}
-            </button>
-            <button
-              type="button"
-              onClick={triggerResumeAction}
-              className="inline-flex h-9 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink)] transition-colors duration-150 hover:border-[var(--accent)] hover:text-[var(--accent)] whitespace-nowrap shrink-0"
-            >
-              <ResumeActionLabel />
             </button>
           </div>
 
@@ -303,27 +294,23 @@ export function Header() {
               }
               className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] px-5 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8"
             >
-              <div className="mx-auto flex max-w-xs items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    triggerResumeAction();
-                  }}
-                  className="flex min-h-12 flex-1 items-center justify-center rounded-lg bg-[var(--accent)] px-5 py-3 text-sm font-medium text-white transition-colors active:scale-[0.98] hover:bg-[var(--accent-hover)]"
-                >
-                  <ResumeActionLabel />
-                </button>
+              <div className="mx-auto flex max-w-xs items-center justify-center">
                 <button
                   type="button"
                   onClick={toggleTheme}
                   aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-                  className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--ink)] transition-colors active:scale-95 hover:bg-[var(--surface-subtle)]"
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] px-5 py-3 text-sm font-medium text-[var(--ink)] transition-colors active:scale-[0.98] hover:bg-[var(--surface-subtle)]"
                 >
                   {theme === 'light' ? (
-                    <Moon className="h-4 w-4" aria-hidden="true" />
+                    <>
+                      <Moon className="h-4 w-4" aria-hidden="true" />
+                      <span>Dark Mode</span>
+                    </>
                   ) : (
-                    <Sun className="h-4 w-4" aria-hidden="true" />
+                    <>
+                      <Sun className="h-4 w-4" aria-hidden="true" />
+                      <span>Light Mode</span>
+                    </>
                   )}
                 </button>
               </div>

@@ -38,6 +38,7 @@ export function AdminPage() {
     milestones,
     externalMedia,
     hikingEntries,
+    books,
     contactMessages,
     hasFirestoreSettings,
     firestoreProjectCount,
@@ -45,6 +46,7 @@ export function AdminPage() {
     firestoreMilestoneCount,
     firestoreMediaCount,
     firestoreHikingCount,
+    firestoreBookCount,
     seedDefaultsToFirestore,
     saveSiteSettings,
     upsertProject,
@@ -57,6 +59,8 @@ export function AdminPage() {
     deleteExternalMedia,
     upsertHikingEntry,
     deleteHikingEntry,
+    upsertBook,
+    deleteBook,
     updateContactStatus,
     deleteContactMessage,
   } = useSiteData();
@@ -296,7 +300,8 @@ export function AdminPage() {
     firestoreJournalCount === 0 ||
     firestoreMilestoneCount === 0 ||
     firestoreMediaCount === 0 ||
-    firestoreHikingCount === 0;
+    firestoreHikingCount === 0 ||
+    firestoreBookCount === 0;
 
   const unreadCount = contactMessages.filter((m) => m.status === 'new').length;
   const publishedProjectsCount = projects.filter((p) => p.visibilityStatus === 'published').length;
@@ -453,6 +458,8 @@ export function AdminPage() {
               totalJournalCount={journalEntries.length}
               publishedHikingCount={publishedHikingCount}
               totalHikingCount={hikingEntries.length}
+              publishedBookCount={books.filter((b) => b.visibility === 'public').length}
+              totalBookCount={books.length}
               milestoneCount={milestones.length}
               externalMediaCount={externalMedia.length}
               unreadInboxCount={unreadCount}
@@ -502,10 +509,13 @@ export function AdminPage() {
             <JournalMediaTab
               busy={busy}
               journalEntries={journalEntries}
+              books={books}
               externalMedia={externalMedia}
               projects={projects}
               onUpsertJournal={upsertJournalEntry}
               onDeleteJournal={deleteJournalEntry}
+              onUpsertBook={upsertBook}
+              onDeleteBook={deleteBook}
               onUpsertMedia={upsertExternalMedia}
               onDeleteMedia={deleteExternalMedia}
               onUploadImage={handleUploadImageAsset}

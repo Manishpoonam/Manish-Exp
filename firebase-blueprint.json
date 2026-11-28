@@ -307,6 +307,33 @@
         "sortOrder",
         "updatedAt"
       ]
+    },
+    "BookEntry": {
+      "title": "BookEntry",
+      "description": "Book reading log entry inside the Journal with title, author, reading/finished status, and personal reflections.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "readingStatus": { "type": "string", "enum": ["reading", "finished"] },
+        "reflections": { "type": "string", "minLength": 5, "maxLength": 2500 },
+        "dateLabel": { "type": "string", "maxLength": 80 },
+        "coverImageUrl": { "type": "string", "maxLength": 1000 },
+        "visibility": { "type": "string", "enum": ["public", "hidden"] },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "title",
+        "author",
+        "readingStatus",
+        "reflections",
+        "visibility",
+        "sortOrder",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -337,6 +364,10 @@
     "/hiking/{hikeId}": {
       "schema": { "$ref": "#/entities/HikingEntry" },
       "description": "Mountain hiking achievements, experience summaries, and climb blogs. Public read when status == 'published', Admin full CRUD."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/BookEntry" },
+      "description": "Bookshelf entries inside Journal with title, author, status (reading or finished), and personal reflections. Public read when visibility == 'public', Admin full CRUD."
     }
   }
 }

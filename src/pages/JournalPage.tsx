@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, BookOpen } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { JOURNAL_FILTERS, type JournalLaneFilter } from '../content/journal';
 import { JournalCard } from '../components/JournalCard';
@@ -9,6 +9,7 @@ import { LightboxModal } from '../components/LightboxModal';
 import { MediaEmbedCard } from '../components/MediaEmbedCard';
 import { Reveal } from '../components/Reveal';
 import { useSiteData, type LiveJournalEntry } from '../context/SiteDataContext';
+import { isSafeHttpOrRelativeUrl } from '../lib/mediaUtils';
 
 const INITIAL_PAGE_SIZE = 6;
 
@@ -24,6 +25,8 @@ function matchesJournalLane(entry: LiveJournalEntry, filter: JournalLaneFilter):
       return entry.subtype === 'Article';
     case 'Drawings':
       return entry.subtype === 'Drawing' || entry.subtype === 'Photography';
+    case 'Books':
+      return false;
     case 'Notes & Reflections':
       return (
         entry.subtype === 'Notes & Reflections' ||
@@ -38,8 +41,9 @@ function matchesJournalLane(entry: LiveJournalEntry, filter: JournalLaneFilter):
 }
 
 export function JournalPage() {
-  const { siteSettings, journalEntries, externalMedia, projects } = useSiteData();
+  const { siteSettings, journalEntries, externalMedia, projects, books } = useSiteData();
   const [selectedFilter, setSelectedFilter] = useState<JournalLaneFilter>('All');
+  const [bookStatusFilter, setBookStatusFilter] = useState<'all' | 'reading' | 'finished'>('all');
   const [visibleCount, setVisibleCount] = useState(INITIAL_PAGE_SIZE);
   const [lightboxEntry, setLightboxEntry] = useState<LiveJournalEntry | null>(null);
 
@@ -63,25 +67,34 @@ export function JournalPage() {
   const hasMore = visibleCount < remainingEntries.length;
 
   const publicMedia = externalMedia.filter((m) => m.visibility !== 'hidden');
-  const showEntriesSection = selectedFilter !== 'Instagram & YouTube Memories';
+  const publicBooks = books.filter((b) => b.visibility !== 'hidden');
+  const readingBooksCount = publicBooks.filter((b) => b.readingStatus === 'reading').length;
+  const finishedBooksCount = publicBooks.filter((b) => b.readingStatus === 'finished').length;
+  const filteredBooks = publicBooks.filter((b) =>
+    bookStatusFilter === 'all' ? true : b.readingStatus === bookStatusFilter
+  );
+
+  const showEntriesSection =
+    selectedFilter !== 'Instagram & YouTube Memories' && selectedFilter !== 'Books';
+  const showBooksSection = selectedFilter === 'All' || selectedFilter === 'Books';
   const showMediaSection =
     selectedFilter === 'All' || selectedFilter === 'Instagram & YouTube Memories';
 
   return (
     <MainLayout
       title={`Journal — ${siteSettings.ownerName}`}
-      description="Curated public life stories, mountain hikes and summit logs, articles, drawings, notes and reflections, product updates, and Instagram & YouTube memories by Manish Kumar Kashyap."
+      description="Curated public life stories, mountain hikes, books and personal reflections, articles, drawings, notes, product updates, and Instagram & YouTube memories by Manish Kumar Kashyap."
     >
       <section className="border-b border-[var(--border)]">
         <div className="mx-auto max-w-[1240px] px-5 py-14 sm:px-8 sm:py-20 lg:px-12">
           <p className="text-xs font-medium text-[var(--ink-muted)]">Life Journal &amp; Publishing</p>
           <h1 className="font-editorial mt-3 max-w-3xl text-4xl font-medium tracking-[-0.03em] text-[var(--ink)] sm:text-5xl">
-            Stories, mountain hikes, drawings, and memories along the way.
+            Stories, books, mountain hikes, and memories along the way.
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-[var(--ink-secondary)]">
             A curated public publication—organised across personal life stories, mountain hikes,
-            articles, drawings, notes and reflections, product updates, and selected Instagram &amp;
-            YouTube memories. Private daily diaries remain strictly offline.
+            articles, drawings, books and personal reflections, notes, product updates, and selected
+            Instagram &amp; YouTube memories. Private daily diaries remain strictly offline.
           </p>
 
           <div
@@ -218,7 +231,9 @@ export function JournalPage() {
       )}
 
       {showEntriesSection && (
-        <section className={showMediaSection ? 'border-b border-[var(--border)]' : ''}>
+        <section
+          className={showBooksSection || showMediaSection ? 'border-b border-[var(--border)]' : ''}
+        >
           <div className="mx-auto max-w-[1240px] px-5 py-14 sm:px-8 sm:py-20 lg:px-12">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <h2 className="font-editorial text-2xl font-medium tracking-tight text-[var(--ink)]">
@@ -270,6 +285,138 @@ export function JournalPage() {
                 </button>
               </div>
             )}
+          </div>
+        </section>
+      )}
+
+      {showBooksSection && (
+        <section
+          id="bookshelf"
+          className={showMediaSection ? 'border-b border-[var(--border)] bg-[var(--bg)]' : 'bg-[var(--bg)]'}
+        >
+          <div className="mx-auto max-w-[1240px] px-5 py-14 sm:px-8 sm:py-20 lg:px-12">
+            <Reveal>
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                <div className="max-w-2xl">
+                  <p className="text-xs font-medium text-[var(--ink-muted)]">Reading Shelf</p>
+                  <h2 className="font-editorial mt-2 text-3xl font-medium tracking-tight text-[var(--ink)]">
+                    Books &amp; Personal Reflections
+                  </h2>
+                  <p className="mt-2.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                    Books I am currently reading and books I have finished—paired with honest
+                    personal notes and ideas worth carrying forward.
+                  </p>
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  role="group"
+                  aria-label="Filter books by reading status"
+                >
+                  {(
+                    [
+                      { id: 'all', label: `All (${publicBooks.length})` },
+                      { id: 'reading', label: `Reading (${readingBooksCount})` },
+                      { id: 'finished', label: `Finished (${finishedBooksCount})` },
+                    ] as const
+                  ).map((tab) => {
+                    const active = bookStatusFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setBookStatusFilter(tab.id)}
+                        aria-pressed={active}
+                        className={`min-h-9 rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors ${
+                          active
+                            ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                            : 'border-[var(--border)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {filteredBooks.length > 0 ? (
+                <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+                  {filteredBooks.map((book) => {
+                    const hasCover = isSafeHttpOrRelativeUrl(book.coverImageUrl);
+                    return (
+                      <article
+                        key={book.id}
+                        className="flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 transition-colors hover:border-[var(--border-strong)]"
+                      >
+                        <div className="flex items-start gap-5">
+                          {hasCover ? (
+                            <img
+                              src={book.coverImageUrl}
+                              alt={`${book.title} cover`}
+                              loading="lazy"
+                              className="h-28 w-20 shrink-0 rounded-md border border-[var(--border)] object-cover"
+                            />
+                          ) : (
+                            <div
+                              aria-hidden="true"
+                              className="flex h-24 w-16 shrink-0 flex-col items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]"
+                            >
+                              <BookOpen className="h-5 w-5" />
+                            </div>
+                          )}
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--ink-muted)]">
+                              <span
+                                className={`font-medium ${
+                                  book.readingStatus === 'reading'
+                                    ? 'text-[var(--accent)]'
+                                    : 'text-[var(--ink)]'
+                                }`}
+                              >
+                                {book.readingStatus === 'reading' ? 'Currently Reading' : 'Finished'}
+                              </span>
+                              {book.dateLabel?.trim() && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-mono tabular-nums">{book.dateLabel}</span>
+                                </>
+                              )}
+                            </div>
+
+                            <h3 className="font-editorial mt-2 text-xl font-medium leading-snug tracking-[-0.02em] text-[var(--ink)]">
+                              {book.title}
+                            </h3>
+                            <p className="mt-1 text-xs font-medium text-[var(--ink-secondary)]">
+                              by {book.author}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-5 border-t border-[var(--border)] pt-4">
+                          <p className="text-[11px] font-medium text-[var(--ink-muted)]">
+                            Personal Reflections
+                          </p>
+                          <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[var(--ink-secondary)]">
+                            {book.reflections}
+                          </p>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="mt-8 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-10 text-center">
+                  <p className="font-editorial text-lg font-medium text-[var(--ink)]">
+                    No {bookStatusFilter === 'all' ? '' : `${bookStatusFilter} `}books logged yet.
+                  </p>
+                  <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
+                    Books and personal reflections added in the Admin Panel appear here automatically.
+                  </p>
+                </div>
+              )}
+            </Reveal>
           </div>
         </section>
       )}

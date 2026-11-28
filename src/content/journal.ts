@@ -23,6 +23,7 @@ export type JournalLaneFilter =
   | 'Mountains & Hikes'
   | 'Articles'
   | 'Drawings'
+  | 'Books'
   | 'Notes & Reflections'
   | 'Product Updates'
   | 'Instagram & YouTube Memories';
@@ -80,6 +81,7 @@ export const JOURNAL_FILTERS: JournalLaneFilter[] = [
   'Mountains & Hikes',
   'Articles',
   'Drawings',
+  'Books',
   'Notes & Reflections',
   'Product Updates',
   'Instagram & YouTube Memories',

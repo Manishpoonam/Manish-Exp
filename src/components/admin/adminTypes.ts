@@ -10,6 +10,7 @@ import {
   Share2,
 } from 'lucide-react';
 import type {
+  LiveBookEntry,
   LiveExternalMedia,
   LiveHikingEntry,
   LiveJournalEntry,
@@ -65,7 +66,7 @@ export const FRONTEND_COVERAGE: Array<{
     route: '/journal',
     pageTitle: 'Life Journal & Memories',
     sections:
-      'Personal Life Stories, Mountains & Hikes, Articles, Drawings, Notes & Reflections, Product Updates, Instagram & YouTube Memories',
+      'Personal Life Stories, Mountains & Hikes, Articles, Drawings, Books & Reflections, Notes, Product Updates, Instagram & YouTube Memories',
     tab: 'journal',
   },
   {
@@ -261,6 +262,20 @@ export function createEmptyHikingEntry(): LiveHikingEntry {
     featured: false,
     visibilityStatus: 'published',
     editorialBadge: 'published',
+    sortOrder: 20,
+  };
+}
+
+export function createEmptyBookEntry(): LiveBookEntry {
+  return {
+    id: `book-${Date.now().toString().slice(-6)}`,
+    title: '',
+    author: '',
+    readingStatus: 'reading',
+    reflections: '',
+    dateLabel: '',
+    coverImageUrl: '',
+    visibility: 'public',
     sortOrder: 20,
   };
 }

@@ -26,6 +26,8 @@ interface OverviewAssetsTabProps {
   totalJournalCount: number;
   publishedHikingCount: number;
   totalHikingCount: number;
+  publishedBookCount: number;
+  totalBookCount: number;
   milestoneCount: number;
   externalMediaCount: number;
   unreadInboxCount: number;
@@ -55,6 +57,8 @@ export function OverviewAssetsTab({
   totalJournalCount,
   publishedHikingCount,
   totalHikingCount,
+  publishedBookCount,
+  totalBookCount,
   milestoneCount,
   externalMediaCount,
   unreadInboxCount,
@@ -159,6 +163,22 @@ export function OverviewAssetsTab({
           </p>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
             {totalHikingCount} total climbs
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('journal')}
+          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--border-strong)]"
+        >
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+            Books Shelf
+          </p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--ink)]">
+            {publishedBookCount}
+          </p>
+          <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+            {totalBookCount} in journal
           </p>
         </button>
 

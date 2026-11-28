@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Manish Kumar Kashyap — The Manish Experience</title>
+    <meta
+      name="description"
+      content="A digital home for everything Manish Kumar Kashyap creates, experiences, learns, contributes, and chooses to share."
+    />
+    <meta property="og:site_name" content="The Manish Experience" />
+    <meta property="og:title" content="Manish Kumar Kashyap — The Manish Experience" />
+    <meta
+      property="og:description"
+      content="A digital home for everything Manish Kumar Kashyap creates, experiences, learns, contributes, and chooses to share."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Manish Kumar Kashyap — The Manish Experience" />
+    <meta
+      name="twitter:description"
+      content="A digital home for everything Manish Kumar Kashyap creates, experiences, learns, contributes, and chooses to share."
+    />
+    <meta name="theme-color" content="#F7F7F5" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('tme-theme');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#0E0E0D');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Person",
+            "name": "Manish Kumar Kashyap",
+            "email": "mailto:manishkumarkashyap14@gmail.com",
+            "description": "Personal digital headquarters documenting projects, writing, creative studies, and ongoing learning."
+          },
+          {
+            "@type": "WebSite",
+            "name": "The Manish Experience",
+            "description": "A digital home for everything Manish Kumar Kashyap creates, experiences, learns, contributes, and chooses to share."
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

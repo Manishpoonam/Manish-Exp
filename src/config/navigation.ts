@@ -1,0 +1,12 @@
+export interface NavItem {
+  label: string;
+  path: string;
+}
+
+export const PRIMARY_NAV: NavItem[] = [
+  { label: 'Home', path: '/' },
+  { label: 'Work', path: '/work' },
+  { label: 'Journal', path: '/journal' },
+  { label: 'About', path: '/about' },
+  { label: 'Contact', path: '/contact' },
+];

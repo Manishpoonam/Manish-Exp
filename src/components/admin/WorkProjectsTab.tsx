@@ -1,0 +1,632 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, PenSquare, Plus, Upload } from 'lucide-react';
+import type { LiveProject } from '../../context/SiteDataContext';
+import type { ProjectCategory } from '../../content/projects';
+import { createEmptyProject, INPUT_CLASS, LABEL_CLASS } from './adminTypes';
+import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+
+interface WorkProjectsTabProps {
+  busy: boolean;
+  projects: LiveProject[];
+  onUpsertProject: (project: LiveProject) => Promise<void>;
+  onDeleteProject: (slug: string) => Promise<void>;
+  onUploadImage: (file: File, assetName: string) => Promise<string | null>;
+  onNotify: (type: 'ok' | 'err', text: string) => void;
+}
+
+const PROJECT_CATEGORY_OPTIONS: ProjectCategory[] = [
+  'Digital Projects',
+  'Products & Ventures',
+  'Community & Social Impact',
+  'Experiments & Collaborations',
+];
+
+export function WorkProjectsTab({
+  busy,
+  projects,
+  onUpsertProject,
+  onDeleteProject,
+  onUploadImage,
+  onNotify,
+}: WorkProjectsTabProps) {
+  const [editing, setEditing] = useState<LiveProject | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    if (!editing.slug.trim() || !editing.title.trim()) {
+      onNotify('err', 'Project slug and title are required.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await onUpsertProject({
+        ...editing,
+        myRole: editing.myRole.map((s) => s.trim()).filter(Boolean),
+        implementation: {
+          ...editing.implementation,
+          stack: editing.implementation.stack.map((s) => s.trim()).filter(Boolean),
+          decisions: editing.implementation.decisions.map((s) => s.trim()).filter(Boolean),
+        },
+        outcome: {
+          ...editing.outcome,
+          deliverables: editing.outcome.deliverables.map((s) => s.trim()).filter(Boolean),
+        },
+        relatedJournalSlugs: editing.relatedJournalSlugs.map((s) => s.trim()).filter(Boolean),
+      });
+      onNotify('ok', `Saved project "${editing.title}".`);
+      setEditing(null);
+    } catch (err) {
+      onNotify('err', err instanceof Error ? err.message : 'Failed to save project.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !editing) return;
+    const url = await onUploadImage(file, `project-${editing.slug || 'cover'}`);
+    if (url) {
+      setEditing((prev) =>
+        prev
+          ? {
+              ...prev,
+              imageUrl: url,
+              visual: { ...prev.visual, isPlaceholder: false },
+            }
+          : null
+      );
+      onNotify('ok', 'Project cover uploaded (compressed client-side). Remember to save.');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+            Work &amp; Case Studies
+          </p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--ink)]">
+            Portfolio Projects
+          </h2>
+          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+            Manage all projects shown on <code className="font-mono text-xs">/work</code> and
+            featured previews on the homepage.
+          </p>
+        </div>
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => setEditing(createEmptyProject())}
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
+          >
+            <Plus className="h-4 w-4" />
+            New Case Study
+          </button>
+        )}
+      </div>
+
+      {editing ? (
+        <form
+          onSubmit={handleSave}
+          className="space-y-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+            <h3 className="text-lg font-semibold text-[var(--ink)]">
+              {editing.title ? `Edit: ${editing.title}` : 'New Project Case Study'}
+            </h3>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="rounded-lg border border-[var(--border)] px-3.5 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busy || saving}
+                className="rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
+              >
+                {saving ? 'Saving...' : 'Save Case Study'}
+              </button>
+            </div>
+          </div>
+
+          {/* Basic Metadata */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label className={LABEL_CLASS}>URL Slug *</label>
+              <input
+                type="text"
+                required
+                value={editing.slug}
+                onChange={(e) => setEditing({ ...editing, slug: e.target.value })}
+                className={INPUT_CLASS}
+                placeholder="e.g. ecoware-venture-study"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className={LABEL_CLASS}>Project Title *</label>
+              <input
+                type="text"
+                required
+                value={editing.title}
+                onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Category</label>
+              <select
+                value={editing.category}
+                onChange={(e) =>
+                  setEditing({ ...editing, category: e.target.value as ProjectCategory })
+                }
+                className={INPUT_CLASS}
+              >
+                {PROJECT_CATEGORY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Visibility</label>
+              <select
+                value={editing.visibilityStatus}
+                onChange={(e) =>
+                  setEditing({
+                    ...editing,
+                    visibilityStatus: e.target.value as 'published' | 'hidden',
+                  })
+                }
+                className={INPUT_CLASS}
+              >
+                <option value="published">Published (Public)</option>
+                <option value="hidden">Hidden (Admin Only)</option>
+              </select>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Status Note</label>
+              <input
+                type="text"
+                value={editing.statusNote}
+                onChange={(e) => setEditing({ ...editing, statusNote: e.target.value })}
+                className={INPUT_CLASS}
+                placeholder="e.g. Active V1 Release"
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>My Role</label>
+              <input
+                type="text"
+                value={editing.role}
+                onChange={(e) => setEditing({ ...editing, role: e.target.value })}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Period / Date</label>
+              <input
+                type="text"
+                value={editing.period}
+                onChange={(e) => setEditing({ ...editing, period: e.target.value })}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="flex items-end pb-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink)]">
+                <input
+                  type="checkbox"
+                  checked={editing.featured}
+                  onChange={(e) => setEditing({ ...editing, featured: e.target.checked })}
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
+                Feature on Homepage Selected Work
+              </label>
+            </div>
+          </div>
+
+          {/* Visual & Cover Image */}
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+              Cover Visual &amp; Preview Frame
+            </p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="sm:col-span-2">
+                <label className={LABEL_CLASS}>Cover Image URL (or Upload)</label>
+                <div className="mt-1.5 flex gap-2">
+                  <input
+                    type="text"
+                    value={editing.imageUrl || ''}
+                    onChange={(e) => setEditing({ ...editing, imageUrl: e.target.value })}
+                    placeholder="https://... or /uploads/..."
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                  <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Upload</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      disabled={busy}
+                      onChange={handleCoverUpload}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Editorial Tone</label>
+                <select
+                  value={editing.visual.tone}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      visual: {
+                        ...editing.visual,
+                        tone: e.target.value as 'forest' | 'terracotta' | 'sage' | 'charcoal',
+                      },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                >
+                  <option value="forest">Forest</option>
+                  <option value="sage">Sage</option>
+                  <option value="terracotta">Terracotta</option>
+                  <option value="charcoal">Charcoal</option>
+                </select>
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Preview Label</label>
+                <input
+                  type="text"
+                  value={editing.visual.aspectLabel}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      visual: { ...editing.visual, aspectLabel: e.target.value },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className={LABEL_CLASS}>Visual Caption</label>
+                <input
+                  type="text"
+                  value={editing.visual.caption}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      visual: { ...editing.visual, caption: e.target.value },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div className="flex items-end pb-2">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink)]">
+                  <input
+                    type="checkbox"
+                    checked={editing.visual.isPlaceholder}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        visual: { ...editing.visual, isPlaceholder: e.target.checked },
+                      })
+                    }
+                    className="h-4 w-4 accent-[var(--accent)]"
+                  />
+                  Mark visual as placeholder
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* Case Study Narrative */}
+          <div className="space-y-4">
+            <div>
+              <label className={LABEL_CLASS}>Short Description (shown on cards)</label>
+              <textarea
+                rows={2}
+                value={editing.shortDescription}
+                onChange={(e) => setEditing({ ...editing, shortDescription: e.target.value })}
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Overview &amp; Context</label>
+                <textarea
+                  rows={3}
+                  value={editing.overview}
+                  onChange={(e) => setEditing({ ...editing, overview: e.target.value })}
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Problem Statement</label>
+                <textarea
+                  rows={3}
+                  value={editing.problem}
+                  onChange={(e) => setEditing({ ...editing, problem: e.target.value })}
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS}>My Role &amp; Contributions (one per line)</label>
+              <textarea
+                rows={3}
+                value={editing.myRole.join('\n')}
+                onChange={(e) =>
+                  setEditing({ ...editing, myRole: e.target.value.split('\n') })
+                }
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Tech Stack / Tools (comma-separated)</label>
+                <input
+                  type="text"
+                  value={editing.implementation.stack.join(', ')}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      implementation: {
+                        ...editing.implementation,
+                        stack: e.target.value.split(','),
+                      },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                  placeholder="React 19, TypeScript, Tailwind CSS, Express"
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Related Journal Slugs (comma-separated)</label>
+                <input
+                  type="text"
+                  value={editing.relatedJournalSlugs.join(', ')}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      relatedJournalSlugs: e.target.value.split(','),
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS}>Approach &amp; Implementation Summary</label>
+              <textarea
+                rows={3}
+                value={editing.implementation.summary}
+                onChange={(e) =>
+                  setEditing({
+                    ...editing,
+                    implementation: { ...editing.implementation, summary: e.target.value },
+                  })
+                }
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Key Technical Decisions (one per line)</label>
+                <textarea
+                  rows={3}
+                  value={editing.implementation.decisions.join('\n')}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      implementation: {
+                        ...editing.implementation,
+                        decisions: e.target.value.split('\n'),
+                      },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Challenges &amp; Solutions</label>
+                <textarea
+                  rows={3}
+                  value={editing.implementation.challenges}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      implementation: { ...editing.implementation, challenges: e.target.value },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Final Outcome Summary</label>
+                <textarea
+                  rows={3}
+                  value={editing.outcome.summary}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      outcome: { ...editing.outcome, summary: e.target.value },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Deliverables (one per line)</label>
+                <textarea
+                  rows={3}
+                  value={editing.outcome.deliverables.join('\n')}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      outcome: { ...editing.outcome, deliverables: e.target.value.split('\n') },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Verified Metrics Note (honest only)</label>
+                <input
+                  type="text"
+                  value={editing.outcome.verifiedMetricsNote}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      outcome: { ...editing.outcome, verifiedMetricsNote: e.target.value },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Lessons Learned</label>
+                <input
+                  type="text"
+                  value={editing.learning}
+                  onChange={(e) => setEditing({ ...editing, learning: e.target.value })}
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Live Demo URL (optional)</label>
+                <input
+                  type="url"
+                  value={editing.liveUrl || ''}
+                  onChange={(e) => setEditing({ ...editing, liveUrl: e.target.value })}
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>GitHub Repository URL (optional)</label>
+                <input
+                  type="url"
+                  value={editing.githubUrl || ''}
+                  onChange={(e) => setEditing({ ...editing, githubUrl: e.target.value })}
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
+            <button
+              type="button"
+              onClick={() => setEditing(null)}
+              className="rounded-lg border border-[var(--border)] px-4 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={busy || saving}
+              className="rounded-lg bg-[var(--accent)] px-5 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
+            >
+              {saving ? 'Saving...' : 'Save Case Study'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          {projects.map((p) => (
+            <div
+              key={p.slug}
+              className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                    {p.category}
+                  </span>
+                  <span className="text-[var(--ink-muted)]">·</span>
+                  <span
+                    className={`font-mono text-[11px] uppercase tracking-wider ${
+                      p.visibilityStatus === 'published'
+                        ? 'text-[var(--accent)]'
+                        : 'text-[var(--warning)]'
+                    }`}
+                  >
+                    {p.visibilityStatus}
+                  </span>
+                  {p.featured && (
+                    <>
+                      <span className="text-[var(--ink-muted)]">·</span>
+                      <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink)]">
+                        Featured
+                      </span>
+                    </>
+                  )}
+                </div>
+                <h3 className="mt-1 text-base font-semibold text-[var(--ink)]">{p.title}</h3>
+                <p className="mt-1 line-clamp-2 text-xs text-[var(--ink-secondary)]">
+                  {p.shortDescription}
+                </p>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditing(p)}
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+                >
+                  <PenSquare className="h-3.5 w-3.5" />
+                  Edit
+                </button>
+                <Link
+                  to={`/work/${p.slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+                >
+                  <span>View</span>
+                  <ArrowUpRight className="h-3 w-3" />
+                </Link>
+                <ConfirmDeleteButton
+                  label={`Delete ${p.title}`}
+                  onConfirm={async () => {
+                    try {
+                      await onDeleteProject(p.slug);
+                      onNotify('ok', `Deleted project "${p.title}".`);
+                    } catch (err) {
+                      onNotify('err', err instanceof Error ? err.message : 'Delete failed.');
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

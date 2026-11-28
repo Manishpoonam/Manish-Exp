@@ -1,0 +1,281 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global site identity, hero copy, home intro, currently exploring items, closing CTA, about page sections, portrait URL, footer metadata, and social links.",
+      "type": "object",
+      "properties": {
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "brandTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "heroHeadline": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "heroSupportingDescription": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "professionalFocusRole": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "professionalFocusTech": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "portraitImageUrl": { "type": "string", "maxLength": 1000 },
+        "portraitCaption": { "type": "string", "maxLength": 400 },
+        "resumeExternalUrl": { "type": "string", "maxLength": 1000 },
+        "introHeading": { "type": "string", "maxLength": 160 },
+        "introBody": { "type": "array" },
+        "currentlyExploringTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "currentlyExploringUpdated": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "currentlyExploringItems": { "type": "array" },
+        "closingCtaHeadline": { "type": "string", "maxLength": 200 },
+        "closingCtaSubcopy": { "type": "string", "maxLength": 500 },
+        "closingCtaButtonLabel": { "type": "string", "maxLength": 80 },
+        "aboutStoryBody": { "type": "array" },
+        "aboutStoryNote": { "type": "string", "maxLength": 400 },
+        "aboutInterests": { "type": "array" },
+        "educationTitle": { "type": "string", "maxLength": 200 },
+        "educationDetail": { "type": "string", "maxLength": 600 },
+        "aboutApproachTitle": { "type": "string", "maxLength": 160 },
+        "aboutApproachBody": { "type": "string", "maxLength": 1000 },
+        "philosophy": { "type": "string", "maxLength": 500 },
+        "privacyNote": { "type": "string", "maxLength": 500 },
+        "githubHandle": { "type": "string", "maxLength": 120 },
+        "githubUrl": { "type": "string", "maxLength": 300 },
+        "githubVerified": { "type": "boolean" },
+        "linkedinHandle": { "type": "string", "maxLength": 120 },
+        "linkedinUrl": { "type": "string", "maxLength": 300 },
+        "linkedinVerified": { "type": "boolean" },
+        "instagramHandle": { "type": "string", "maxLength": 120 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "youtubeHandle": { "type": "string", "maxLength": 120 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerName",
+        "brandTitle",
+        "heroHeadline",
+        "heroSupportingDescription",
+        "professionalFocusRole",
+        "professionalFocusTech",
+        "currentlyExploringTitle",
+        "currentlyExploringUpdated",
+        "currentlyExploringItems",
+        "updatedAt"
+      ]
+    },
+    "ProjectCaseStudy": {
+      "title": "ProjectCaseStudy",
+      "description": "Structured portfolio case study covering Digital Projects, Products & Ventures, Community & Social Impact, or Experiments.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Digital Projects",
+            "Products & Ventures",
+            "Community & Social Impact",
+            "Experiments & Collaborations"
+          ]
+        },
+        "shortDescription": { "type": "string", "minLength": 10, "maxLength": 500 },
+        "role": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "period": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["published", "hidden"] },
+        "statusNote": { "type": "string", "maxLength": 120 },
+        "featured": { "type": "boolean" },
+        "visualTone": { "type": "string", "enum": ["forest", "terracotta", "sage", "charcoal"] },
+        "visualCaption": { "type": "string", "maxLength": 300 },
+        "visualLabel": { "type": "string", "maxLength": 80 },
+        "visualIsPlaceholder": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "overview": { "type": "string", "minLength": 10, "maxLength": 2500 },
+        "problem": { "type": "string", "minLength": 10, "maxLength": 2500 },
+        "myRole": { "type": "array" },
+        "implementationSummary": { "type": "string", "maxLength": 2500 },
+        "stack": { "type": "array" },
+        "decisions": { "type": "array" },
+        "challenges": { "type": "string", "maxLength": 2000 },
+        "outcomeSummary": { "type": "string", "maxLength": 2500 },
+        "deliverables": { "type": "array" },
+        "verifiedMetricsNote": { "type": "string", "maxLength": 600 },
+        "learning": { "type": "string", "maxLength": 2500 },
+        "liveUrl": { "type": "string", "maxLength": 300 },
+        "githubUrl": { "type": "string", "maxLength": 300 },
+        "relatedJournalSlugs": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slug",
+        "title",
+        "category",
+        "shortDescription",
+        "role",
+        "period",
+        "status",
+        "statusNote",
+        "featured",
+        "overview",
+        "problem",
+        "updatedAt"
+      ]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Public journal entry supporting Stories & Writing, Creative Work, and Notes & Updates.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "formatGroup": {
+          "type": "string",
+          "enum": ["Stories & Writing", "Creative Work", "Notes & Updates"]
+        },
+        "subtype": {
+          "type": "string",
+          "enum": [
+            "Personal Life Story",
+            "Article",
+            "Life Story",
+            "Drawing",
+            "Photography",
+            "Product Update",
+            "Notes & Reflections",
+            "Note",
+            "Behind the Scenes"
+          ]
+        },
+        "date": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "readTimeOrMedium": { "type": "string", "maxLength": 120 },
+        "excerpt": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "body": { "type": "array" },
+        "tags": { "type": "array" },
+        "featured": { "type": "boolean" },
+        "featuredOnHome": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["published", "hidden"] },
+        "editorialBadge": { "type": "string", "maxLength": 80 },
+        "relatedProjectSlug": { "type": "string", "maxLength": 128 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "visualCaption": { "type": "string", "maxLength": 300 },
+        "visualTone": { "type": "string", "enum": ["ivory", "sage", "terracotta", "forest"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slug",
+        "title",
+        "formatGroup",
+        "subtype",
+        "date",
+        "excerpt",
+        "body",
+        "tags",
+        "featured",
+        "featuredOnHome",
+        "status",
+        "updatedAt"
+      ]
+    },
+    "Milestone": {
+      "title": "Milestone",
+      "description": "Journey timeline milestone displayed on About and Homepage snapshot.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "relatedSlug": { "type": "string", "maxLength": 128 },
+        "relatedType": { "type": "string", "enum": ["work", "journal", "none"] },
+        "status": { "type": "string", "enum": ["confirmed", "draft"] },
+        "visibility": { "type": "string", "enum": ["public", "hidden"] },
+        "featuredOnHome": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "period",
+        "title",
+        "category",
+        "description",
+        "status",
+        "visibility",
+        "featuredOnHome",
+        "sortOrder",
+        "updatedAt"
+      ]
+    },
+    "ExternalMediaHighlight": {
+      "title": "ExternalMediaHighlight",
+      "description": "Curated Instagram or YouTube media highlight rendered via click-to-load preview.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platform": { "type": "string", "enum": ["YouTube", "Instagram"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "date": { "type": "string", "maxLength": 80 },
+        "platformUrl": { "type": "string", "maxLength": 400 },
+        "youtubeEmbedId": { "type": "string", "maxLength": 64 },
+        "isPlaceholder": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["public", "hidden"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "platform",
+        "title",
+        "description",
+        "date",
+        "platformUrl",
+        "isPlaceholder",
+        "visibility",
+        "updatedAt"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Visitor enquiry submitted via Contact form; readable and manageable only by verified Admin.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 200 },
+        "enquiryType": {
+          "type": "string",
+          "enum": [
+            "Professional Opportunity",
+            "Project Collaboration",
+            "Business Enquiry",
+            "Community Initiative",
+            "General Conversation"
+          ]
+        },
+        "message": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "status": { "type": "string", "enum": ["new", "read", "replied", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "enquiryType", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site configuration document ('main'). Public read, Admin write."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectCaseStudy" },
+      "description": "Portfolio case studies. Public read when status == 'published', Admin full CRUD."
+    },
+    "/journal/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Journal entries. Public read when status == 'published', Admin full CRUD."
+    },
+    "/milestones/{milestoneId}": {
+      "schema": { "$ref": "#/entities/Milestone" },
+      "description": "Journey milestones. Public read when visibility == 'public', Admin full CRUD."
+    },
+    "/externalMedia/{mediaId}": {
+      "schema": { "$ref": "#/entities/ExternalMediaHighlight" },
+      "description": "Curated YouTube & Instagram entries. Public read when visibility == 'public', Admin full CRUD."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Visitor enquiries inbox. Public create with strict validation; Admin-only read/update/delete."
+    }
+  }
+}

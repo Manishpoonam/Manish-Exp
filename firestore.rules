@@ -1,0 +1,462 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'manishkumarkashyap14@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidStringList(data, field, maxItems) {
+      return (field in data) &&
+        data[field] is list &&
+        data[field].size() <= maxItems &&
+        (data[field].size() == 0 || data[field][0] is string);
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'ownerName',
+          'brandTitle',
+          'heroHeadline',
+          'heroSupportingDescription',
+          'professionalFocusRole',
+          'professionalFocusTech',
+          'currentlyExploringTitle',
+          'currentlyExploringUpdated',
+          'currentlyExploringItems',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerName',
+          'brandTitle',
+          'heroHeadline',
+          'heroSupportingDescription',
+          'professionalFocusRole',
+          'professionalFocusTech',
+          'portraitImageUrl',
+          'portraitCaption',
+          'resumeExternalUrl',
+          'introHeading',
+          'introBody',
+          'currentlyExploringTitle',
+          'currentlyExploringUpdated',
+          'currentlyExploringItems',
+          'closingCtaHeadline',
+          'closingCtaSubcopy',
+          'closingCtaButtonLabel',
+          'aboutStoryBody',
+          'aboutStoryNote',
+          'aboutInterests',
+          'educationTitle',
+          'educationDetail',
+          'aboutApproachTitle',
+          'aboutApproachBody',
+          'philosophy',
+          'privacyNote',
+          'githubHandle',
+          'githubUrl',
+          'githubVerified',
+          'linkedinHandle',
+          'linkedinUrl',
+          'linkedinVerified',
+          'instagramHandle',
+          'instagramUrl',
+          'youtubeHandle',
+          'youtubeUrl',
+          'updatedAt'
+        ]) &&
+        isValidString(data.ownerName, 1, 120) &&
+        isValidString(data.brandTitle, 1, 120) &&
+        isValidString(data.heroHeadline, 1, 240) &&
+        isValidString(data.heroSupportingDescription, 1, 600) &&
+        isValidString(data.professionalFocusRole, 1, 160) &&
+        isValidString(data.professionalFocusTech, 1, 240) &&
+        isOptionalString(data, 'portraitImageUrl', 1000) &&
+        isOptionalString(data, 'portraitCaption', 400) &&
+        isOptionalString(data, 'resumeExternalUrl', 1000) &&
+        isOptionalString(data, 'introHeading', 160) &&
+        (!('introBody' in data) || isValidStringList(data, 'introBody', 10)) &&
+        isValidString(data.currentlyExploringTitle, 1, 160) &&
+        isValidString(data.currentlyExploringUpdated, 1, 80) &&
+        data.currentlyExploringItems is list &&
+        data.currentlyExploringItems.size() <= 6 &&
+        isOptionalString(data, 'closingCtaHeadline', 200) &&
+        isOptionalString(data, 'closingCtaSubcopy', 500) &&
+        isOptionalString(data, 'closingCtaButtonLabel', 80) &&
+        (!('aboutStoryBody' in data) || isValidStringList(data, 'aboutStoryBody', 10)) &&
+        isOptionalString(data, 'aboutStoryNote', 400) &&
+        (!('aboutInterests' in data) || (data.aboutInterests is list && data.aboutInterests.size() <= 8)) &&
+        isOptionalString(data, 'educationTitle', 200) &&
+        isOptionalString(data, 'educationDetail', 600) &&
+        isOptionalString(data, 'aboutApproachTitle', 160) &&
+        isOptionalString(data, 'aboutApproachBody', 1000) &&
+        isOptionalString(data, 'philosophy', 500) &&
+        isOptionalString(data, 'privacyNote', 500) &&
+        isOptionalString(data, 'githubHandle', 120) &&
+        isOptionalString(data, 'githubUrl', 300) &&
+        (!('githubVerified' in data) || data.githubVerified is bool) &&
+        isOptionalString(data, 'linkedinHandle', 120) &&
+        isOptionalString(data, 'linkedinUrl', 300) &&
+        (!('linkedinVerified' in data) || data.linkedinVerified is bool) &&
+        isOptionalString(data, 'instagramHandle', 120) &&
+        isOptionalString(data, 'instagramUrl', 300) &&
+        isOptionalString(data, 'youtubeHandle', 120) &&
+        isOptionalString(data, 'youtubeUrl', 300) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'slug',
+          'title',
+          'category',
+          'shortDescription',
+          'role',
+          'period',
+          'status',
+          'statusNote',
+          'featured',
+          'overview',
+          'problem',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug',
+          'title',
+          'category',
+          'shortDescription',
+          'role',
+          'period',
+          'status',
+          'statusNote',
+          'featured',
+          'visualTone',
+          'visualCaption',
+          'visualLabel',
+          'visualIsPlaceholder',
+          'imageUrl',
+          'overview',
+          'problem',
+          'myRole',
+          'implementationSummary',
+          'stack',
+          'decisions',
+          'challenges',
+          'outcomeSummary',
+          'deliverables',
+          'verifiedMetricsNote',
+          'learning',
+          'liveUrl',
+          'githubUrl',
+          'relatedJournalSlugs',
+          'updatedAt'
+        ]) &&
+        isValidId(data.slug) &&
+        isValidString(data.title, 2, 160) &&
+        data.category in [
+          'Digital Projects',
+          'Products & Ventures',
+          'Community & Social Impact',
+          'Experiments & Collaborations'
+        ] &&
+        isValidString(data.shortDescription, 10, 500) &&
+        isValidString(data.role, 2, 160) &&
+        isValidString(data.period, 2, 80) &&
+        data.status in ['published', 'hidden'] &&
+        isValidString(data.statusNote, 1, 120) &&
+        data.featured is bool &&
+        (!('visualTone' in data) || data.visualTone in ['forest', 'terracotta', 'sage', 'charcoal']) &&
+        isOptionalString(data, 'visualCaption', 300) &&
+        isOptionalString(data, 'visualLabel', 80) &&
+        (!('visualIsPlaceholder' in data) || data.visualIsPlaceholder is bool) &&
+        isOptionalString(data, 'imageUrl', 1000) &&
+        isValidString(data.overview, 10, 2500) &&
+        isValidString(data.problem, 10, 2500) &&
+        (!('myRole' in data) || isValidStringList(data, 'myRole', 20)) &&
+        isOptionalString(data, 'implementationSummary', 2500) &&
+        (!('stack' in data) || isValidStringList(data, 'stack', 25)) &&
+        (!('decisions' in data) || isValidStringList(data, 'decisions', 20)) &&
+        isOptionalString(data, 'challenges', 2000) &&
+        isOptionalString(data, 'outcomeSummary', 2500) &&
+        (!('deliverables' in data) || isValidStringList(data, 'deliverables', 20)) &&
+        isOptionalString(data, 'verifiedMetricsNote', 600) &&
+        isOptionalString(data, 'learning', 2500) &&
+        isOptionalString(data, 'liveUrl', 300) &&
+        isOptionalString(data, 'githubUrl', 300) &&
+        (!('relatedJournalSlugs' in data) || isValidStringList(data, 'relatedJournalSlugs', 10)) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidJournalEntry(data) {
+      return data.keys().hasAll([
+          'slug',
+          'title',
+          'formatGroup',
+          'subtype',
+          'date',
+          'excerpt',
+          'body',
+          'tags',
+          'featured',
+          'featuredOnHome',
+          'status',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug',
+          'title',
+          'formatGroup',
+          'subtype',
+          'date',
+          'readTimeOrMedium',
+          'excerpt',
+          'body',
+          'tags',
+          'featured',
+          'featuredOnHome',
+          'status',
+          'editorialBadge',
+          'relatedProjectSlug',
+          'imageUrl',
+          'visualCaption',
+          'visualTone',
+          'updatedAt'
+        ]) &&
+        isValidId(data.slug) &&
+        isValidString(data.title, 2, 200) &&
+        data.formatGroup in ['Stories & Writing', 'Creative Work', 'Notes & Updates'] &&
+        data.subtype in [
+          'Personal Life Story',
+          'Article',
+          'Life Story',
+          'Drawing',
+          'Photography',
+          'Product Update',
+          'Notes & Reflections',
+          'Note',
+          'Behind the Scenes'
+        ] &&
+        isValidString(data.date, 2, 80) &&
+        isOptionalString(data, 'readTimeOrMedium', 120) &&
+        isValidString(data.excerpt, 10, 600) &&
+        isValidStringList(data, 'body', 50) &&
+        isValidStringList(data, 'tags', 10) &&
+        data.featured is bool &&
+        data.featuredOnHome is bool &&
+        data.status in ['published', 'hidden'] &&
+        isOptionalString(data, 'editorialBadge', 80) &&
+        isOptionalString(data, 'relatedProjectSlug', 128) &&
+        isOptionalString(data, 'imageUrl', 1000) &&
+        isOptionalString(data, 'visualCaption', 300) &&
+        (!('visualTone' in data) || data.visualTone in ['ivory', 'sage', 'terracotta', 'forest']) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidMilestone(data) {
+      return data.keys().hasAll([
+          'id',
+          'period',
+          'title',
+          'category',
+          'description',
+          'status',
+          'visibility',
+          'featuredOnHome',
+          'sortOrder',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'period',
+          'title',
+          'category',
+          'description',
+          'relatedSlug',
+          'relatedType',
+          'status',
+          'visibility',
+          'featuredOnHome',
+          'sortOrder',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidString(data.period, 2, 80) &&
+        isValidString(data.title, 2, 180) &&
+        isValidString(data.category, 2, 80) &&
+        isValidString(data.description, 5, 600) &&
+        isOptionalString(data, 'relatedSlug', 128) &&
+        (!('relatedType' in data) || data.relatedType in ['work', 'journal', 'none']) &&
+        data.status in ['confirmed', 'draft'] &&
+        data.visibility in ['public', 'hidden'] &&
+        data.featuredOnHome is bool &&
+        data.sortOrder is number &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidExternalMedia(data) {
+      return data.keys().hasAll([
+          'id',
+          'platform',
+          'title',
+          'description',
+          'date',
+          'platformUrl',
+          'isPlaceholder',
+          'visibility',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'platform',
+          'title',
+          'description',
+          'date',
+          'platformUrl',
+          'youtubeEmbedId',
+          'isPlaceholder',
+          'visibility',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.platform in ['YouTube', 'Instagram'] &&
+        isValidString(data.title, 2, 180) &&
+        isValidString(data.description, 5, 500) &&
+        isValidString(data.date, 1, 80) &&
+        isValidString(data.platformUrl, 1, 400) &&
+        isOptionalString(data, 'youtubeEmbedId', 64) &&
+        data.isPlaceholder is bool &&
+        data.visibility in ['public', 'hidden'] &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidContactCreate(data) {
+      return data.keys().hasAll(['name', 'email', 'enquiryType', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'email', 'enquiryType', 'message', 'status', 'createdAt']) &&
+        isValidString(data.name, 2, 120) &&
+        isValidString(data.email, 5, 200) &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$') &&
+        data.enquiryType in [
+          'Professional Opportunity',
+          'Project Collaboration',
+          'Business Enquiry',
+          'Community Initiative',
+          'General Conversation'
+        ] &&
+        isValidString(data.message, 10, 4000) &&
+        data.status == 'new' &&
+        data.createdAt == request.time;
+    }
+
+    function isValidContactUpdate(data) {
+      return data.keys().hasAll(['name', 'email', 'enquiryType', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'email', 'enquiryType', 'message', 'status', 'createdAt']) &&
+        isValidString(data.name, 2, 120) &&
+        isValidString(data.email, 5, 200) &&
+        data.enquiryType in [
+          'Professional Opportunity',
+          'Project Collaboration',
+          'Business Enquiry',
+          'Community Initiative',
+          'General Conversation'
+        ] &&
+        isValidString(data.message, 10, 4000) &&
+        data.status in ['new', 'read', 'replied', 'archived'] &&
+        data.createdAt == existing().createdAt;
+    }
+
+    // Bootstrapped connection check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Global Site Settings
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(settingId) && isValidSiteSettings(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && isValidSiteSettings(incoming());
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // Portfolio Case Studies
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(projectId) && isValidProject(incoming()) && incoming().slug == projectId;
+      allow update: if isAdmin() && isValidId(projectId) && isValidProject(incoming()) && incoming().slug == existing().slug;
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Journal Entries
+    match /journal/{entryId} {
+      allow get: if isValidId(entryId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(entryId) && isValidJournalEntry(incoming()) && incoming().slug == entryId;
+      allow update: if isAdmin() && isValidId(entryId) && isValidJournalEntry(incoming()) && incoming().slug == existing().slug;
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    // Journey Milestones
+    match /milestones/{milestoneId} {
+      allow get: if isValidId(milestoneId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if existing().visibility == 'public' || isAdmin();
+      allow create: if isAdmin() && isValidId(milestoneId) && isValidMilestone(incoming()) && incoming().id == milestoneId;
+      allow update: if isAdmin() && isValidId(milestoneId) && isValidMilestone(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(milestoneId);
+    }
+
+    // External Media Highlights
+    match /externalMedia/{mediaId} {
+      allow get: if isValidId(mediaId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if existing().visibility == 'public' || isAdmin();
+      allow create: if isAdmin() && isValidId(mediaId) && isValidExternalMedia(incoming()) && incoming().id == mediaId;
+      allow update: if isAdmin() && isValidId(mediaId) && isValidExternalMedia(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(mediaId);
+    }
+
+    // Contact Enquiries (PII Isolated: Admin-only reads)
+    match /contactMessages/{messageId} {
+      allow create: if isValidId(messageId) && isValidContactCreate(incoming());
+      allow get: if isAdmin() && isValidId(messageId);
+      allow list: if isAdmin();
+      allow update: if isAdmin() && isValidId(messageId) &&
+        isValidContactUpdate(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+  }
+}

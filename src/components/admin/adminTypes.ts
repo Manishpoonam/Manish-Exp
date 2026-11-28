@@ -1,0 +1,181 @@
+import type React from 'react';
+import {
+  Briefcase,
+  Home as HomeIcon,
+  Inbox,
+  LayoutDashboard,
+  Milestone as MilestoneIcon,
+  PenSquare,
+  Share2,
+} from 'lucide-react';
+import type {
+  LiveExternalMedia,
+  LiveJournalEntry,
+  LiveMilestone,
+  LiveProject,
+} from '../../context/SiteDataContext';
+
+export type AdminTab =
+  | 'overview'
+  | 'inbox'
+  | 'home'
+  | 'projects'
+  | 'journal'
+  | 'about'
+  | 'social';
+
+export const NAV_TABS: Array<{
+  id: AdminTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'overview', label: 'Overview & Assets', icon: LayoutDashboard },
+  { id: 'inbox', label: 'Inbox', icon: Inbox },
+  { id: 'home', label: 'Home & Hero', icon: HomeIcon },
+  { id: 'projects', label: 'Work & Projects', icon: Briefcase },
+  { id: 'journal', label: 'Journal & Media', icon: PenSquare },
+  { id: 'about', label: 'About & Timeline', icon: MilestoneIcon },
+  { id: 'social', label: 'Social & Footer', icon: Share2 },
+];
+
+export const FRONTEND_COVERAGE: Array<{
+  route: string;
+  pageTitle: string;
+  sections: string;
+  tab: AdminTab;
+}> = [
+  {
+    route: '/',
+    pageTitle: 'Home',
+    sections:
+      'Hero, Portrait, Introduction, Selected Work, Journey Timeline, Currently Exploring, Latest from Manish, Closing CTA',
+    tab: 'home',
+  },
+  {
+    route: '/work',
+    pageTitle: 'Work & Case Studies',
+    sections: 'Category filters, project previews, full case study pages, stack, outcomes & learning',
+    tab: 'projects',
+  },
+  {
+    route: '/journal',
+    pageTitle: 'Life Journal & Memories',
+    sections:
+      'Personal Life Stories, Articles, Drawings, Notes & Reflections, Product Updates, Instagram & YouTube Memories',
+    tab: 'journal',
+  },
+  {
+    route: '/about',
+    pageTitle: 'About & Timeline',
+    sections: 'Personal story, focus areas, education, approach, vertical journey timeline, résumé utility',
+    tab: 'about',
+  },
+  {
+    route: '/contact',
+    pageTitle: 'Contact & Social',
+    sections: 'Enquiry form, Firestore inbox persistence, verified social links, footer philosophy & privacy note',
+    tab: 'social',
+  },
+];
+
+export const INPUT_CLASS =
+  'mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)] focus:outline-none';
+
+export const LABEL_CLASS =
+  'block text-xs font-medium text-[var(--ink-secondary)]';
+
+export function createEmptyProject(): LiveProject {
+  return {
+    slug: `project-${Date.now().toString().slice(-6)}`,
+    title: '',
+    category: 'Digital Projects',
+    shortDescription: '',
+    role: '',
+    period: 'November 2026',
+    status: 'draft',
+    visibilityStatus: 'hidden',
+    statusNote: 'Draft · In Progress',
+    featured: false,
+    visual: {
+      tone: 'forest',
+      caption: '',
+      isPlaceholder: true,
+      aspectLabel: 'Project Preview',
+    },
+    imageUrl: '',
+    overview: '',
+    problem: '',
+    myRole: [''],
+    implementation: {
+      summary: '',
+      stack: [],
+      decisions: [],
+      challenges: '',
+    },
+    outcome: {
+      summary: '',
+      deliverables: [],
+      verifiedMetricsNote: '',
+    },
+    learning: '',
+    liveUrl: '',
+    githubUrl: '',
+    relatedJournalSlugs: [],
+  };
+}
+
+export function createEmptyJournalEntry(): LiveJournalEntry {
+  return {
+    slug: `entry-${Date.now().toString().slice(-6)}`,
+    title: '',
+    formatGroup: 'Stories & Writing',
+    subtype: 'Article',
+    date: 'November 2026',
+    readTimeOrMedium: '3 min read',
+    excerpt: '',
+    body: [''],
+    tags: ['Reflection'],
+    featured: false,
+    featuredOnHome: false,
+    status: 'draft',
+    visibilityStatus: 'hidden',
+    relatedProjectSlug: '',
+    imageUrl: '',
+    visual: {
+      kind: 'editorial-frame',
+      caption: '',
+      isPlaceholder: true,
+      tone: 'sage',
+    },
+  };
+}
+
+export function createEmptyMilestone(): LiveMilestone {
+  return {
+    id: `milestone-${Date.now().toString().slice(-6)}`,
+    period: 'November 2026',
+    title: '',
+    category: 'Digital Craft',
+    description: '',
+    relatedSlug: '',
+    relatedType: undefined,
+    status: 'draft',
+    visibility: 'public',
+    featuredOnHome: false,
+    sortOrder: 50,
+  };
+}
+
+export function createEmptyExternalMedia(): LiveExternalMedia {
+  return {
+    id: `media-${Date.now().toString().slice(-6)}`,
+    platform: 'YouTube',
+    title: '',
+    description: '',
+    date: 'November 2026',
+    platformUrl: 'https://www.youtube.com/',
+    youtubeEmbedId: '',
+    isPlaceholder: false,
+    visibility: 'public',
+  };
+}

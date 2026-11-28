@@ -1,0 +1,1078 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+  type DocumentData,
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+  OWNER_ADMIN_EMAIL,
+} from '../lib/firebase';
+import { SITE_CONFIG } from '../config/site';
+import { SOCIAL_PROFILES } from '../config/social';
+import { PROJECTS, type ProjectCaseStudy } from '../content/projects';
+import {
+  EXTERNAL_MEDIA_HIGHLIGHTS,
+  JOURNAL_ENTRIES,
+  type ExternalMediaHighlight,
+  type JournalEntry,
+} from '../content/journal';
+import { MILESTONES, type MilestoneItem } from '../content/milestones';
+
+export interface LiveSiteSettings {
+  ownerName: string;
+  brandTitle: string;
+  heroHeadline: string;
+  heroSupportingDescription: string;
+  professionalFocusRole: string;
+  professionalFocusTech: string;
+  portraitImageUrl: string;
+  portraitCaption: string;
+  resumeExternalUrl: string;
+  introHeading: string;
+  introBody: string[];
+  currentlyExploringTitle: string;
+  currentlyExploringUpdated: string;
+  currentlyExploringItems: Array<{ label: string; detail: string }>;
+  closingCtaHeadline: string;
+  closingCtaSubcopy: string;
+  closingCtaButtonLabel: string;
+  aboutStoryBody: string[];
+  aboutStoryNote: string;
+  aboutInterests: Array<{ title: string; detail: string }>;
+  educationTitle: string;
+  educationDetail: string;
+  aboutApproachTitle: string;
+  aboutApproachBody: string;
+  philosophy: string;
+  privacyNote: string;
+  githubHandle: string;
+  githubUrl: string;
+  githubVerified: boolean;
+  linkedinHandle: string;
+  linkedinUrl: string;
+  linkedinVerified: boolean;
+  instagramHandle: string;
+  instagramUrl: string;
+  youtubeHandle: string;
+  youtubeUrl: string;
+}
+
+export interface LiveProject extends ProjectCaseStudy {
+  visibilityStatus: 'published' | 'hidden';
+  imageUrl?: string;
+}
+
+export interface LiveJournalEntry extends JournalEntry {
+  visibilityStatus: 'published' | 'hidden';
+  imageUrl?: string;
+}
+
+export interface LiveMilestone extends MilestoneItem {
+  visibility: 'public' | 'hidden';
+  sortOrder: number;
+}
+
+export interface LiveExternalMedia extends ExternalMediaHighlight {
+  visibility: 'public' | 'hidden';
+}
+
+export interface ContactEnquiryRecord {
+  id: string;
+  name: string;
+  email: string;
+  enquiryType: string;
+  message: string;
+  status: 'new' | 'read' | 'replied' | 'archived';
+  createdAtText: string;
+}
+
+const DEFAULT_ABOUT_INTERESTS = [
+  {
+    title: 'Thoughtful Software & Product Craft',
+    detail: 'Designing clean, fast interfaces and systems that respect human attention.',
+  },
+  {
+    title: 'Sustainable & Grounded Ventures',
+    detail:
+      'Understanding how practical business models and real-world materials create durable value.',
+  },
+  {
+    title: 'Community & Field Learning',
+    detail: 'Collaborating with local initiatives and learning directly from people outside tech bubbles.',
+  },
+  {
+    title: 'Drawing & Visual Observation',
+    detail: 'Slowing down through sketching, photography, and written reflection.',
+  },
+];
+
+function buildDefaultSiteSettings(): LiveSiteSettings {
+  const gh = SOCIAL_PROFILES.find((p) => p.id === 'github');
+  const li = SOCIAL_PROFILES.find((p) => p.id === 'linkedin');
+  const ig = SOCIAL_PROFILES.find((p) => p.id === 'instagram');
+  const yt = SOCIAL_PROFILES.find((p) => p.id === 'youtube');
+
+  return {
+    ownerName: SITE_CONFIG.ownerName,
+    brandTitle: SITE_CONFIG.brandTitle,
+    heroHeadline: SITE_CONFIG.hero.headline,
+    heroSupportingDescription: SITE_CONFIG.hero.supportingDescription,
+    professionalFocusRole: SITE_CONFIG.hero.professionalFocusRole,
+    professionalFocusTech: SITE_CONFIG.hero.professionalFocusTech,
+    portraitImageUrl: '',
+    portraitCaption: SITE_CONFIG.hero.portraitCaption,
+    resumeExternalUrl: '',
+    introHeading: SITE_CONFIG.intro.heading,
+    introBody: SITE_CONFIG.intro.body,
+    currentlyExploringTitle: SITE_CONFIG.currentlyExploring.heading,
+    currentlyExploringUpdated: SITE_CONFIG.currentlyExploring.updatedLabel,
+    currentlyExploringItems: SITE_CONFIG.currentlyExploring.items,
+    closingCtaHeadline: SITE_CONFIG.closingCta.headline,
+    closingCtaSubcopy: SITE_CONFIG.closingCta.subcopy,
+    closingCtaButtonLabel: SITE_CONFIG.closingCta.buttonLabel,
+    aboutStoryBody: [
+      'Every person’s trajectory is shaped by more than a single résumé headline. For me, that means moving between building practical digital products, learning how real ventures operate, showing up for local community initiatives, and keeping room for sketching and reflection.',
+    ],
+    aboutStoryNote:
+      'Draft section: Additional personal chapters and biographical details can be updated directly from the Admin Panel without fabricated filler prose.',
+    aboutInterests: DEFAULT_ABOUT_INTERESTS,
+    educationTitle: '[Verified degree & institution pending]',
+    educationDetail:
+      'Academic qualifications and graduation dates are never invented and await formal confirmation.',
+    aboutApproachTitle: 'How I approach my work',
+    aboutApproachBody:
+      'I prefer honest craftsmanship over loud presentation—shipping real, maintainable systems, staying open about what I am still learning, and making space for work that genuinely helps people.',
+    philosophy: SITE_CONFIG.philosophy,
+    privacyNote: SITE_CONFIG.privacyNote,
+    githubHandle: gh?.handleOrAddress || '[GitHub handle pending confirmation]',
+    githubUrl: gh?.href || 'https://github.com/',
+    githubVerified: Boolean(gh?.verified),
+    linkedinHandle: li?.handleOrAddress || '[LinkedIn profile pending confirmation]',
+    linkedinUrl: li?.href || 'https://www.linkedin.com/',
+    linkedinVerified: Boolean(li?.verified),
+    instagramHandle: ig?.handleOrAddress || '[Instagram handle pending confirmation]',
+    instagramUrl: ig?.href || 'https://www.instagram.com/',
+    youtubeHandle: yt?.handleOrAddress || '[YouTube channel pending confirmation]',
+    youtubeUrl: yt?.href || 'https://www.youtube.com/',
+  };
+}
+
+function buildDefaultProjects(): LiveProject[] {
+  return PROJECTS.map((p) => ({
+    ...p,
+    visibilityStatus: 'published',
+    imageUrl: '',
+  }));
+}
+
+function buildDefaultJournal(): LiveJournalEntry[] {
+  return JOURNAL_ENTRIES.map((j) => ({
+    ...j,
+    visibilityStatus: 'published',
+    imageUrl: '',
+  }));
+}
+
+function buildDefaultMilestones(): LiveMilestone[] {
+  return MILESTONES.map((m, idx) => ({
+    ...m,
+    visibility: 'public',
+    sortOrder: (idx + 1) * 10,
+  }));
+}
+
+function buildDefaultExternalMedia(): LiveExternalMedia[] {
+  return EXTERNAL_MEDIA_HIGHLIGHTS.map((m) => ({
+    ...m,
+    visibility: 'public',
+  }));
+}
+
+function mapSiteSettingsDoc(d: DocumentData): LiveSiteSettings {
+  const defaults = buildDefaultSiteSettings();
+  return {
+    ownerName: String(d.ownerName || defaults.ownerName),
+    brandTitle: String(d.brandTitle || defaults.brandTitle),
+    heroHeadline: String(d.heroHeadline || defaults.heroHeadline),
+    heroSupportingDescription: String(
+      d.heroSupportingDescription || defaults.heroSupportingDescription
+    ),
+    professionalFocusRole: String(d.professionalFocusRole || defaults.professionalFocusRole),
+    professionalFocusTech: String(d.professionalFocusTech || defaults.professionalFocusTech),
+    portraitImageUrl: typeof d.portraitImageUrl === 'string' ? d.portraitImageUrl : '',
+    portraitCaption: String(d.portraitCaption || defaults.portraitCaption),
+    resumeExternalUrl: typeof d.resumeExternalUrl === 'string' ? d.resumeExternalUrl : '',
+    introHeading: String(d.introHeading || defaults.introHeading),
+    introBody: Array.isArray(d.introBody) ? d.introBody.map(String) : defaults.introBody,
+    currentlyExploringTitle: String(d.currentlyExploringTitle || defaults.currentlyExploringTitle),
+    currentlyExploringUpdated: String(
+      d.currentlyExploringUpdated || defaults.currentlyExploringUpdated
+    ),
+    currentlyExploringItems: Array.isArray(d.currentlyExploringItems)
+      ? d.currentlyExploringItems.map((item: { label?: string; detail?: string }) => ({
+          label: String(item.label || ''),
+          detail: String(item.detail || ''),
+        }))
+      : defaults.currentlyExploringItems,
+    closingCtaHeadline: String(d.closingCtaHeadline || defaults.closingCtaHeadline),
+    closingCtaSubcopy: String(d.closingCtaSubcopy || defaults.closingCtaSubcopy),
+    closingCtaButtonLabel: String(d.closingCtaButtonLabel || defaults.closingCtaButtonLabel),
+    aboutStoryBody: Array.isArray(d.aboutStoryBody)
+      ? d.aboutStoryBody.map(String)
+      : defaults.aboutStoryBody,
+    aboutStoryNote:
+      typeof d.aboutStoryNote === 'string' ? d.aboutStoryNote : defaults.aboutStoryNote,
+    aboutInterests: Array.isArray(d.aboutInterests)
+      ? d.aboutInterests.map((item: { title?: string; detail?: string }) => ({
+          title: String(item.title || ''),
+          detail: String(item.detail || ''),
+        }))
+      : defaults.aboutInterests,
+    educationTitle: String(d.educationTitle || defaults.educationTitle),
+    educationDetail: String(d.educationDetail || defaults.educationDetail),
+    aboutApproachTitle: String(d.aboutApproachTitle || defaults.aboutApproachTitle),
+    aboutApproachBody: String(d.aboutApproachBody || defaults.aboutApproachBody),
+    philosophy: String(d.philosophy || defaults.philosophy),
+    privacyNote: String(d.privacyNote || defaults.privacyNote),
+    githubHandle: String(d.githubHandle || defaults.githubHandle),
+    githubUrl: String(d.githubUrl || defaults.githubUrl),
+    githubVerified: Boolean(d.githubVerified),
+    linkedinHandle: String(d.linkedinHandle || defaults.linkedinHandle),
+    linkedinUrl: String(d.linkedinUrl || defaults.linkedinUrl),
+    linkedinVerified: Boolean(d.linkedinVerified),
+    instagramHandle: String(d.instagramHandle || defaults.instagramHandle),
+    instagramUrl: String(d.instagramUrl || defaults.instagramUrl),
+    youtubeHandle: String(d.youtubeHandle || defaults.youtubeHandle),
+    youtubeUrl: String(d.youtubeUrl || defaults.youtubeUrl),
+  };
+}
+
+function mapProjectDoc(id: string, d: DocumentData): LiveProject {
+  const isDraftNote = String(d.statusNote || '').toLowerCase().includes('draft');
+  return {
+    slug: String(d.slug || id),
+    title: String(d.title || ''),
+    category: d.category,
+    shortDescription: String(d.shortDescription || ''),
+    role: String(d.role || ''),
+    period: String(d.period || ''),
+    status: isDraftNote ? 'draft' : 'published',
+    visibilityStatus: d.status === 'hidden' ? 'hidden' : 'published',
+    statusNote: String(d.statusNote || 'Published'),
+    featured: Boolean(d.featured),
+    visual: {
+      tone: d.visualTone || 'forest',
+      caption: String(d.visualCaption || ''),
+      isPlaceholder: Boolean(d.visualIsPlaceholder),
+      aspectLabel: String(d.visualLabel || 'Project Preview'),
+    },
+    imageUrl: typeof d.imageUrl === 'string' ? d.imageUrl : '',
+    overview: String(d.overview || ''),
+    problem: String(d.problem || ''),
+    myRole: Array.isArray(d.myRole) ? d.myRole.map(String) : [],
+    implementation: {
+      summary: String(d.implementationSummary || ''),
+      stack: Array.isArray(d.stack) ? d.stack.map(String) : [],
+      decisions: Array.isArray(d.decisions) ? d.decisions.map(String) : [],
+      challenges: String(d.challenges || ''),
+    },
+    outcome: {
+      summary: String(d.outcomeSummary || ''),
+      deliverables: Array.isArray(d.deliverables) ? d.deliverables.map(String) : [],
+      verifiedMetricsNote: String(d.verifiedMetricsNote || ''),
+    },
+    learning: String(d.learning || ''),
+    liveUrl: typeof d.liveUrl === 'string' && d.liveUrl ? d.liveUrl : undefined,
+    githubUrl: typeof d.githubUrl === 'string' && d.githubUrl ? d.githubUrl : undefined,
+    relatedJournalSlugs: Array.isArray(d.relatedJournalSlugs)
+      ? d.relatedJournalSlugs.map(String)
+      : [],
+  };
+}
+
+function mapJournalDoc(id: string, d: DocumentData): LiveJournalEntry {
+  const editorialBadge = String(d.editorialBadge || 'published');
+  return {
+    slug: String(d.slug || id),
+    title: String(d.title || ''),
+    formatGroup: d.formatGroup,
+    subtype: d.subtype,
+    date: String(d.date || ''),
+    readTimeOrMedium: String(d.readTimeOrMedium || ''),
+    excerpt: String(d.excerpt || ''),
+    body: Array.isArray(d.body) ? d.body.map(String) : [],
+    tags: Array.isArray(d.tags) ? d.tags.map(String) : [],
+    featured: Boolean(d.featured),
+    featuredOnHome: Boolean(d.featuredOnHome),
+    status: editorialBadge === 'draft' ? 'draft' : 'published',
+    visibilityStatus: d.status === 'hidden' ? 'hidden' : 'published',
+    relatedProjectSlug:
+      typeof d.relatedProjectSlug === 'string' && d.relatedProjectSlug
+        ? d.relatedProjectSlug
+        : undefined,
+    imageUrl: typeof d.imageUrl === 'string' ? d.imageUrl : '',
+    visual:
+      d.visualCaption || d.imageUrl || d.formatGroup === 'Creative Work'
+        ? {
+            kind: d.formatGroup === 'Creative Work' ? 'sketch-study' : 'editorial-frame',
+            caption: String(d.visualCaption || ''),
+            isPlaceholder: !d.imageUrl,
+            tone: d.visualTone || 'sage',
+          }
+        : undefined,
+  };
+}
+
+function mapMilestoneDoc(id: string, d: DocumentData): LiveMilestone {
+  return {
+    id: String(d.id || id),
+    period: String(d.period || ''),
+    title: String(d.title || ''),
+    category: String(d.category || ''),
+    description: String(d.description || ''),
+    relatedSlug: typeof d.relatedSlug === 'string' && d.relatedSlug ? d.relatedSlug : undefined,
+    relatedType:
+      d.relatedType === 'work' || d.relatedType === 'journal' ? d.relatedType : undefined,
+    status: d.status === 'confirmed' ? 'confirmed' : 'draft',
+    visibility: d.visibility === 'hidden' ? 'hidden' : 'public',
+    featuredOnHome: Boolean(d.featuredOnHome),
+    sortOrder: typeof d.sortOrder === 'number' ? d.sortOrder : 50,
+  };
+}
+
+function mapExternalMediaDoc(id: string, d: DocumentData): LiveExternalMedia {
+  return {
+    id: String(d.id || id),
+    platform: d.platform === 'Instagram' ? 'Instagram' : 'YouTube',
+    title: String(d.title || ''),
+    description: String(d.description || ''),
+    date: String(d.date || ''),
+    platformUrl: String(d.platformUrl || ''),
+    youtubeEmbedId:
+      typeof d.youtubeEmbedId === 'string' && d.youtubeEmbedId ? d.youtubeEmbedId : undefined,
+    isPlaceholder: Boolean(d.isPlaceholder),
+    visibility: d.visibility === 'hidden' ? 'hidden' : 'public',
+  };
+}
+
+interface SiteDataContextValue {
+  authReady: boolean;
+  user: User | null;
+  isAdmin: boolean;
+  signInWithGoogle: () => Promise<void>;
+  signOutUser: () => Promise<void>;
+  getIdToken: () => Promise<string | null>;
+
+  siteSettings: LiveSiteSettings;
+  projects: LiveProject[];
+  journalEntries: LiveJournalEntry[];
+  milestones: LiveMilestone[];
+  externalMedia: LiveExternalMedia[];
+  contactMessages: ContactEnquiryRecord[];
+
+  hasFirestoreSettings: boolean;
+  firestoreProjectCount: number;
+  firestoreJournalCount: number;
+  firestoreMilestoneCount: number;
+  firestoreMediaCount: number;
+
+  seedDefaultsToFirestore: () => Promise<void>;
+  saveSiteSettings: (settings: LiveSiteSettings) => Promise<void>;
+  upsertProject: (project: LiveProject) => Promise<void>;
+  deleteProject: (slug: string) => Promise<void>;
+  upsertJournalEntry: (entry: LiveJournalEntry) => Promise<void>;
+  deleteJournalEntry: (slug: string) => Promise<void>;
+  upsertMilestone: (milestone: LiveMilestone) => Promise<void>;
+  deleteMilestone: (id: string) => Promise<void>;
+  upsertExternalMedia: (media: LiveExternalMedia) => Promise<void>;
+  deleteExternalMedia: (id: string) => Promise<void>;
+  submitContactToFirestore: (payload: {
+    name: string;
+    email: string;
+    enquiryType: string;
+    message: string;
+  }) => Promise<void>;
+  updateContactStatus: (
+    id: string,
+    status: 'new' | 'read' | 'replied' | 'archived'
+  ) => Promise<void>;
+  deleteContactMessage: (id: string) => Promise<void>;
+}
+
+const SiteDataContext = createContext<SiteDataContextValue | null>(null);
+
+export function useSiteData(): SiteDataContextValue {
+  const ctx = useContext(SiteDataContext);
+  if (!ctx) {
+    throw new Error('useSiteData must be used inside SiteDataProvider');
+  }
+  return ctx;
+}
+
+export function SiteDataProvider({ children }: { children: React.ReactNode }) {
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+
+  const [siteSettings, setSiteSettings] = useState<LiveSiteSettings>(buildDefaultSiteSettings);
+  const [projects, setProjects] = useState<LiveProject[]>(buildDefaultProjects);
+  const [journalEntries, setJournalEntries] = useState<LiveJournalEntry[]>(buildDefaultJournal);
+  const [milestones, setMilestones] = useState<LiveMilestone[]>(buildDefaultMilestones);
+  const [externalMedia, setExternalMedia] =
+    useState<LiveExternalMedia[]>(buildDefaultExternalMedia);
+  const [contactMessages, setContactMessages] = useState<ContactEnquiryRecord[]>([]);
+
+  const [hasFirestoreSettings, setHasFirestoreSettings] = useState(false);
+  const [firestoreProjectCount, setFirestoreProjectCount] = useState(0);
+  const [firestoreJournalCount, setFirestoreJournalCount] = useState(0);
+  const [firestoreMilestoneCount, setFirestoreMilestoneCount] = useState(0);
+  const [firestoreMediaCount, setFirestoreMediaCount] = useState(0);
+
+  const isAdmin = Boolean(
+    user && user.email === OWNER_ADMIN_EMAIL && user.emailVerified === true
+  );
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthReady(true);
+    });
+    return () => unsub();
+  }, []);
+
+  // Optimized Firestore loading:
+  // - Public visitors: lightweight one-time getDoc / getDocs reads (no persistent WebSocket overhead)
+  // - Verified Admin: live real-time onSnapshot listeners across all collections + inbox
+  useEffect(() => {
+    if (!authReady) return;
+    let cancelled = false;
+
+    if (!isAdmin) {
+      setContactMessages([]);
+
+      Promise.allSettled([
+        getDoc(doc(db, 'siteSettings', 'main')),
+        getDocs(query(collection(db, 'projects'), where('status', '==', 'published'))),
+        getDocs(query(collection(db, 'journal'), where('status', '==', 'published'))),
+        getDocs(query(collection(db, 'milestones'), where('visibility', '==', 'public'))),
+        getDocs(query(collection(db, 'externalMedia'), where('visibility', '==', 'public'))),
+      ]).then(([settingsRes, projectsRes, journalRes, milestonesRes, mediaRes]) => {
+        if (cancelled) return;
+
+        if (settingsRes.status === 'fulfilled' && settingsRes.value.exists()) {
+          setHasFirestoreSettings(true);
+          setSiteSettings(mapSiteSettingsDoc(settingsRes.value.data()));
+        } else {
+          setHasFirestoreSettings(false);
+        }
+
+        if (projectsRes.status === 'fulfilled') {
+          const snap = projectsRes.value;
+          setFirestoreProjectCount(snap.size);
+          setProjects(
+            snap.empty
+              ? buildDefaultProjects()
+              : snap.docs.map((d) => mapProjectDoc(d.id, d.data()))
+          );
+        }
+
+        if (journalRes.status === 'fulfilled') {
+          const snap = journalRes.value;
+          setFirestoreJournalCount(snap.size);
+          setJournalEntries(
+            snap.empty
+              ? buildDefaultJournal()
+              : snap.docs.map((d) => mapJournalDoc(d.id, d.data()))
+          );
+        }
+
+        if (milestonesRes.status === 'fulfilled') {
+          const snap = milestonesRes.value;
+          setFirestoreMilestoneCount(snap.size);
+          setMilestones(
+            snap.empty
+              ? buildDefaultMilestones()
+              : snap.docs
+                  .map((d) => mapMilestoneDoc(d.id, d.data()))
+                  .sort((a, b) => a.sortOrder - b.sortOrder)
+          );
+        }
+
+        if (mediaRes.status === 'fulfilled') {
+          const snap = mediaRes.value;
+          setFirestoreMediaCount(snap.size);
+          setExternalMedia(
+            snap.empty
+              ? buildDefaultExternalMedia()
+              : snap.docs.map((d) => mapExternalMediaDoc(d.id, d.data()))
+          );
+        }
+      });
+
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // Verified Admin real-time subscriptions
+    const unsubs: Array<() => void> = [];
+
+    unsubs.push(
+      onSnapshot(
+        doc(db, 'siteSettings', 'main'),
+        (snap) => {
+          if (snap.exists()) {
+            setHasFirestoreSettings(true);
+            setSiteSettings(mapSiteSettingsDoc(snap.data()));
+          } else {
+            setHasFirestoreSettings(false);
+          }
+        },
+        (error) => console.warn('SiteSettings snapshot warning:', error.message)
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'projects')),
+        (snap) => {
+          setFirestoreProjectCount(snap.size);
+          setProjects(snap.docs.map((d) => mapProjectDoc(d.id, d.data())));
+        },
+        (error) => console.warn('Projects snapshot warning:', error.message)
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'journal')),
+        (snap) => {
+          setFirestoreJournalCount(snap.size);
+          setJournalEntries(snap.docs.map((d) => mapJournalDoc(d.id, d.data())));
+        },
+        (error) => console.warn('Journal snapshot warning:', error.message)
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'milestones')),
+        (snap) => {
+          setFirestoreMilestoneCount(snap.size);
+          setMilestones(
+            snap.docs
+              .map((d) => mapMilestoneDoc(d.id, d.data()))
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+          );
+        },
+        (error) => console.warn('Milestones snapshot warning:', error.message)
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'externalMedia')),
+        (snap) => {
+          setFirestoreMediaCount(snap.size);
+          setExternalMedia(snap.docs.map((d) => mapExternalMediaDoc(d.id, d.data())));
+        },
+        (error) => console.warn('ExternalMedia snapshot warning:', error.message)
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'contactMessages'), orderBy('createdAt', 'desc')),
+        (snap) => {
+          const mapped: ContactEnquiryRecord[] = snap.docs.map((docSnap) => {
+            const d = docSnap.data();
+            const ts =
+              d.createdAt && typeof d.createdAt.toDate === 'function'
+                ? d.createdAt.toDate().toLocaleString()
+                : 'Just now';
+            return {
+              id: docSnap.id,
+              name: String(d.name || ''),
+              email: String(d.email || ''),
+              enquiryType: String(d.enquiryType || ''),
+              message: String(d.message || ''),
+              status: d.status || 'new',
+              createdAtText: ts,
+            };
+          });
+          setContactMessages(mapped);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, 'contactMessages');
+        }
+      )
+    );
+
+    return () => {
+      cancelled = true;
+      unsubs.forEach((fn) => fn());
+    };
+  }, [authReady, isAdmin]);
+
+  const signInWithGoogle = useCallback(async () => {
+    await signInWithPopup(auth, googleProvider);
+  }, []);
+
+  const signOutUser = useCallback(async () => {
+    await signOut(auth);
+  }, []);
+
+  const getIdToken = useCallback(async () => {
+    if (!auth.currentUser) return null;
+    return auth.currentUser.getIdToken();
+  }, []);
+
+  const saveSiteSettings = useCallback(async (settings: LiveSiteSettings) => {
+    try {
+      await setDoc(doc(db, 'siteSettings', 'main'), {
+        ownerName: settings.ownerName.trim(),
+        brandTitle: settings.brandTitle.trim(),
+        heroHeadline: settings.heroHeadline.trim(),
+        heroSupportingDescription: settings.heroSupportingDescription.trim(),
+        professionalFocusRole: settings.professionalFocusRole.trim(),
+        professionalFocusTech: settings.professionalFocusTech.trim(),
+        portraitImageUrl: settings.portraitImageUrl.trim(),
+        portraitCaption: settings.portraitCaption.trim(),
+        resumeExternalUrl: (settings.resumeExternalUrl || '').trim(),
+        introHeading: settings.introHeading.trim(),
+        introBody: settings.introBody.map((p) => p.trim()).filter(Boolean).slice(0, 10),
+        currentlyExploringTitle: settings.currentlyExploringTitle.trim(),
+        currentlyExploringUpdated: settings.currentlyExploringUpdated.trim(),
+        currentlyExploringItems: settings.currentlyExploringItems
+          .map((item) => ({
+            label: item.label.trim(),
+            detail: item.detail.trim(),
+          }))
+          .filter((item) => item.label || item.detail)
+          .slice(0, 6),
+        closingCtaHeadline: settings.closingCtaHeadline.trim(),
+        closingCtaSubcopy: settings.closingCtaSubcopy.trim(),
+        closingCtaButtonLabel: settings.closingCtaButtonLabel.trim(),
+        aboutStoryBody: settings.aboutStoryBody.map((p) => p.trim()).filter(Boolean).slice(0, 10),
+        aboutStoryNote: settings.aboutStoryNote.trim(),
+        aboutInterests: settings.aboutInterests
+          .map((item) => ({
+            title: item.title.trim(),
+            detail: item.detail.trim(),
+          }))
+          .filter((item) => item.title || item.detail)
+          .slice(0, 8),
+        educationTitle: settings.educationTitle.trim(),
+        educationDetail: settings.educationDetail.trim(),
+        aboutApproachTitle: settings.aboutApproachTitle.trim(),
+        aboutApproachBody: settings.aboutApproachBody.trim(),
+        philosophy: settings.philosophy.trim(),
+        privacyNote: settings.privacyNote.trim(),
+        githubHandle: settings.githubHandle.trim(),
+        githubUrl: settings.githubUrl.trim(),
+        githubVerified: Boolean(settings.githubVerified),
+        linkedinHandle: settings.linkedinHandle.trim(),
+        linkedinUrl: settings.linkedinUrl.trim(),
+        linkedinVerified: Boolean(settings.linkedinVerified),
+        instagramHandle: settings.instagramHandle.trim(),
+        instagramUrl: settings.instagramUrl.trim(),
+        youtubeHandle: settings.youtubeHandle.trim(),
+        youtubeUrl: settings.youtubeUrl.trim(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'siteSettings/main');
+    }
+  }, []);
+
+  const upsertProject = useCallback(async (project: LiveProject) => {
+    const cleanSlug = project.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    try {
+      await setDoc(doc(db, 'projects', cleanSlug), {
+        slug: cleanSlug,
+        title: project.title.trim(),
+        category: project.category,
+        shortDescription: project.shortDescription.trim(),
+        role: project.role.trim(),
+        period: project.period.trim(),
+        status: project.visibilityStatus,
+        statusNote: project.statusNote.trim() || 'Published',
+        featured: Boolean(project.featured),
+        visualTone: project.visual.tone,
+        visualCaption: project.visual.caption.trim(),
+        visualLabel: project.visual.aspectLabel.trim(),
+        visualIsPlaceholder: Boolean(project.visual.isPlaceholder),
+        imageUrl: project.imageUrl?.trim() || '',
+        overview: project.overview.trim(),
+        problem: project.problem.trim(),
+        myRole: project.myRole,
+        implementationSummary: project.implementation.summary.trim(),
+        stack: project.implementation.stack,
+        decisions: project.implementation.decisions,
+        challenges: project.implementation.challenges.trim(),
+        outcomeSummary: project.outcome.summary.trim(),
+        deliverables: project.outcome.deliverables,
+        verifiedMetricsNote: project.outcome.verifiedMetricsNote.trim(),
+        learning: project.learning.trim(),
+        liveUrl: project.liveUrl?.trim() || '',
+        githubUrl: project.githubUrl?.trim() || '',
+        relatedJournalSlugs: project.relatedJournalSlugs,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `projects/${cleanSlug}`);
+    }
+  }, []);
+
+  const deleteProject = useCallback(async (slug: string) => {
+    try {
+      await deleteDoc(doc(db, 'projects', slug));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `projects/${slug}`);
+    }
+  }, []);
+
+  const upsertJournalEntry = useCallback(async (entry: LiveJournalEntry) => {
+    const cleanSlug = entry.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    try {
+      await setDoc(doc(db, 'journal', cleanSlug), {
+        slug: cleanSlug,
+        title: entry.title.trim(),
+        formatGroup: entry.formatGroup,
+        subtype: entry.subtype,
+        date: entry.date.trim(),
+        readTimeOrMedium: entry.readTimeOrMedium.trim(),
+        excerpt: entry.excerpt.trim(),
+        body: entry.body,
+        tags: entry.tags,
+        featured: Boolean(entry.featured),
+        featuredOnHome: Boolean(entry.featuredOnHome),
+        status: entry.visibilityStatus,
+        editorialBadge: entry.status,
+        relatedProjectSlug: entry.relatedProjectSlug?.trim() || '',
+        imageUrl: entry.imageUrl?.trim() || '',
+        visualCaption: entry.visual?.caption?.trim() || '',
+        visualTone: entry.visual?.tone || 'sage',
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `journal/${cleanSlug}`);
+    }
+  }, []);
+
+  const deleteJournalEntry = useCallback(async (slug: string) => {
+    try {
+      await deleteDoc(doc(db, 'journal', slug));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `journal/${slug}`);
+    }
+  }, []);
+
+  const upsertMilestone = useCallback(async (milestone: LiveMilestone) => {
+    const cleanId = milestone.id.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    try {
+      await setDoc(doc(db, 'milestones', cleanId), {
+        id: cleanId,
+        period: milestone.period.trim(),
+        title: milestone.title.trim(),
+        category: milestone.category.trim(),
+        description: milestone.description.trim(),
+        relatedSlug: milestone.relatedSlug?.trim() || '',
+        relatedType: milestone.relatedType || 'none',
+        status: milestone.status,
+        visibility: milestone.visibility,
+        featuredOnHome: Boolean(milestone.featuredOnHome),
+        sortOrder: Number(milestone.sortOrder) || 10,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `milestones/${cleanId}`);
+    }
+  }, []);
+
+  const deleteMilestone = useCallback(async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'milestones', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `milestones/${id}`);
+    }
+  }, []);
+
+  const upsertExternalMedia = useCallback(async (media: LiveExternalMedia) => {
+    const cleanId = media.id.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    try {
+      await setDoc(doc(db, 'externalMedia', cleanId), {
+        id: cleanId,
+        platform: media.platform,
+        title: media.title.trim(),
+        description: media.description.trim(),
+        date: media.date.trim(),
+        platformUrl: media.platformUrl.trim(),
+        youtubeEmbedId: media.youtubeEmbedId?.trim() || '',
+        isPlaceholder: Boolean(media.isPlaceholder),
+        visibility: media.visibility,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `externalMedia/${cleanId}`);
+    }
+  }, []);
+
+  const deleteExternalMedia = useCallback(async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'externalMedia', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `externalMedia/${id}`);
+    }
+  }, []);
+
+  const submitContactToFirestore = useCallback(
+    async (payload: { name: string; email: string; enquiryType: string; message: string }) => {
+      try {
+        await addDoc(collection(db, 'contactMessages'), {
+          name: payload.name.trim(),
+          email: payload.email.trim(),
+          enquiryType: payload.enquiryType,
+          message: payload.message.trim(),
+          status: 'new',
+          createdAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, 'contactMessages');
+      }
+    },
+    []
+  );
+
+  const updateContactStatus = useCallback(
+    async (id: string, status: 'new' | 'read' | 'replied' | 'archived') => {
+      try {
+        await updateDoc(doc(db, 'contactMessages', id), { status });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `contactMessages/${id}`);
+      }
+    },
+    []
+  );
+
+  const deleteContactMessage = useCallback(async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'contactMessages', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `contactMessages/${id}`);
+    }
+  }, []);
+
+  const seedDefaultsToFirestore = useCallback(async () => {
+    try {
+      const batch = writeBatch(db);
+      const defaults = buildDefaultSiteSettings();
+      if (!hasFirestoreSettings) {
+        batch.set(doc(db, 'siteSettings', 'main'), {
+          ...defaults,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      if (firestoreProjectCount === 0) {
+        for (const project of buildDefaultProjects()) {
+          batch.set(doc(db, 'projects', project.slug), {
+            slug: project.slug,
+            title: project.title,
+            category: project.category,
+            shortDescription: project.shortDescription,
+            role: project.role,
+            period: project.period,
+            status: 'published',
+            statusNote: project.statusNote,
+            featured: project.featured,
+            visualTone: project.visual.tone,
+            visualCaption: project.visual.caption,
+            visualLabel: project.visual.aspectLabel,
+            visualIsPlaceholder: project.visual.isPlaceholder,
+            imageUrl: '',
+            overview: project.overview,
+            problem: project.problem,
+            myRole: project.myRole,
+            implementationSummary: project.implementation.summary,
+            stack: project.implementation.stack,
+            decisions: project.implementation.decisions,
+            challenges: project.implementation.challenges,
+            outcomeSummary: project.outcome.summary,
+            deliverables: project.outcome.deliverables,
+            verifiedMetricsNote: project.outcome.verifiedMetricsNote,
+            learning: project.learning,
+            liveUrl: project.liveUrl || '',
+            githubUrl: project.githubUrl || '',
+            relatedJournalSlugs: project.relatedJournalSlugs,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      if (firestoreJournalCount === 0) {
+        for (const entry of buildDefaultJournal()) {
+          batch.set(doc(db, 'journal', entry.slug), {
+            slug: entry.slug,
+            title: entry.title,
+            formatGroup: entry.formatGroup,
+            subtype: entry.subtype,
+            date: entry.date,
+            readTimeOrMedium: entry.readTimeOrMedium,
+            excerpt: entry.excerpt,
+            body: entry.body,
+            tags: entry.tags,
+            featured: entry.featured,
+            featuredOnHome: entry.featuredOnHome,
+            status: 'published',
+            editorialBadge: entry.status,
+            relatedProjectSlug: entry.relatedProjectSlug || '',
+            imageUrl: '',
+            visualCaption: entry.visual?.caption || '',
+            visualTone: entry.visual?.tone || 'sage',
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      if (firestoreMilestoneCount === 0) {
+        for (const milestone of buildDefaultMilestones()) {
+          batch.set(doc(db, 'milestones', milestone.id), {
+            id: milestone.id,
+            period: milestone.period,
+            title: milestone.title,
+            category: milestone.category,
+            description: milestone.description,
+            relatedSlug: milestone.relatedSlug || '',
+            relatedType: milestone.relatedType || 'none',
+            status: milestone.status,
+            visibility: milestone.visibility,
+            featuredOnHome: milestone.featuredOnHome,
+            sortOrder: milestone.sortOrder,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      if (firestoreMediaCount === 0) {
+        for (const media of buildDefaultExternalMedia()) {
+          batch.set(doc(db, 'externalMedia', media.id), {
+            id: media.id,
+            platform: media.platform,
+            title: media.title,
+            description: media.description,
+            date: media.date,
+            platformUrl: media.platformUrl,
+            youtubeEmbedId: media.youtubeEmbedId || '',
+            isPlaceholder: media.isPlaceholder,
+            visibility: media.visibility,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'seedDefaultsBatch');
+    }
+  }, [
+    hasFirestoreSettings,
+    firestoreProjectCount,
+    firestoreJournalCount,
+    firestoreMilestoneCount,
+    firestoreMediaCount,
+  ]);
+
+  const contextValue = useMemo<SiteDataContextValue>(
+    () => ({
+      authReady,
+      user,
+      isAdmin,
+      signInWithGoogle,
+      signOutUser,
+      getIdToken,
+      siteSettings,
+      projects,
+      journalEntries,
+      milestones,
+      externalMedia,
+      contactMessages,
+      hasFirestoreSettings,
+      firestoreProjectCount,
+      firestoreJournalCount,
+      firestoreMilestoneCount,
+      firestoreMediaCount,
+      seedDefaultsToFirestore,
+      saveSiteSettings,
+      upsertProject,
+      deleteProject,
+      upsertJournalEntry,
+      deleteJournalEntry,
+      upsertMilestone,
+      deleteMilestone,
+      upsertExternalMedia,
+      deleteExternalMedia,
+      submitContactToFirestore,
+      updateContactStatus,
+      deleteContactMessage,
+    }),
+    [
+      authReady,
+      user,
+      isAdmin,
+      signInWithGoogle,
+      signOutUser,
+      getIdToken,
+      siteSettings,
+      projects,
+      journalEntries,
+      milestones,
+      externalMedia,
+      contactMessages,
+      hasFirestoreSettings,
+      firestoreProjectCount,
+      firestoreJournalCount,
+      firestoreMilestoneCount,
+      firestoreMediaCount,
+      seedDefaultsToFirestore,
+      saveSiteSettings,
+      upsertProject,
+      deleteProject,
+      upsertJournalEntry,
+      deleteJournalEntry,
+      upsertMilestone,
+      deleteMilestone,
+      upsertExternalMedia,
+      deleteExternalMedia,
+      submitContactToFirestore,
+      updateContactStatus,
+      deleteContactMessage,
+    ]
+  );
+
+  return <SiteDataContext.Provider value={contextValue}>{children}</SiteDataContext.Provider>;
+}

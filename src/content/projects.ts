@@ -39,6 +39,7 @@ export interface ProjectCaseStudy {
   learning: string;
   liveUrl?: string;
   githubUrl?: string;
+  galleryImages?: string[];
   relatedJournalSlugs: string[];
 }
 

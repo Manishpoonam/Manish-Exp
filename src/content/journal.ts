@@ -44,6 +44,7 @@ export interface JournalEntry {
   relatedProjectSlug?: string;
   imageUrl?: string;
   defaultImageUrl?: string;
+  galleryImages?: string[];
   hikeLocation?: string;
   hikeElevation?: string;
   hikeDifficulty?: string;

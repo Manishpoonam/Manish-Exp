@@ -3,15 +3,26 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, PenSquare, Plus, Upload } from 'lucide-react';
 import type { LiveProject } from '../../context/SiteDataContext';
 import type { ProjectCategory } from '../../content/projects';
-import { createEmptyProject, INPUT_CLASS, LABEL_CLASS } from './adminTypes';
+import {
+  createEmptyProject,
+  INPUT_CLASS,
+  LABEL_CLASS,
+  type CropAspectPreset,
+} from './adminTypes';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+import { ExtraGalleryEditor } from './ExtraGalleryEditor';
+import { ResolvedImg } from '../ResolvedImg';
 
 interface WorkProjectsTabProps {
   busy: boolean;
   projects: LiveProject[];
   onUpsertProject: (project: LiveProject) => Promise<void>;
   onDeleteProject: (slug: string) => Promise<void>;
-  onUploadImage: (file: File, assetName: string) => Promise<string | null>;
+  onUploadImage: (
+    file: File,
+    assetName: string,
+    defaultPreset?: CropAspectPreset
+  ) => Promise<string | null>;
   onNotify: (type: 'ok' | 'err', text: string) => void;
 }
 
@@ -55,6 +66,7 @@ export function WorkProjectsTab({
           deliverables: editing.outcome.deliverables.map((s) => s.trim()).filter(Boolean),
         },
         relatedJournalSlugs: editing.relatedJournalSlugs.map((s) => s.trim()).filter(Boolean),
+        galleryImages: (editing.galleryImages || []).map((u) => u.trim()).filter(Boolean).slice(0, 2),
       });
       onNotify('ok', `Saved project "${editing.title}".`);
       setEditing(null);
@@ -70,7 +82,7 @@ export function WorkProjectsTab({
     const file = inputEl.files?.[0];
     if (!file || !editing) return;
     try {
-      const url = await onUploadImage(file, `project-${editing.slug || 'cover'}`);
+      const url = await onUploadImage(file, `project-${editing.slug || 'cover'}`, 'cover');
       if (url) {
         setEditing((prev) =>
           prev
@@ -81,7 +93,6 @@ export function WorkProjectsTab({
               }
             : null
         );
-        onNotify('ok', 'Project cover optimized and saved to cloud. Remember to save project.');
       }
     } finally {
       inputEl.value = '';
@@ -332,7 +343,25 @@ export function WorkProjectsTab({
                   Mark visual as placeholder
                 </label>
               </div>
+              {editing.imageUrl && (
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <ResolvedImg
+                    src={editing.imageUrl}
+                    alt={editing.title || 'Project cover preview'}
+                    className="h-36 w-full max-w-xs rounded-lg border border-[var(--border)] object-cover"
+                  />
+                </div>
+              )}
             </div>
+
+            <ExtraGalleryEditor
+              busy={busy}
+              images={editing.galleryImages || []}
+              assetPrefix={`project-${editing.slug || 'work'}`}
+              onChange={(nextImages) => setEditing({ ...editing, galleryImages: nextImages })}
+              onUploadImage={onUploadImage}
+              onNotify={onNotify}
+            />
           </div>
 
           {/* Case Study Narrative */}

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -6,13 +5,11 @@ import {
   Compass,
   ExternalLink,
   MapPin,
-  Maximize2,
   Mountain,
 } from 'lucide-react';
 import { motion, useReducedMotion, useScroll } from 'motion/react';
 import { MainLayout } from '../layouts/MainLayout';
-import { EditorialVisual } from '../components/EditorialVisual';
-import { LightboxModal } from '../components/LightboxModal';
+import { PhotoCollage } from '../components/PhotoCollage';
 import { useSiteData } from '../context/SiteDataContext';
 import { isSafeExternalHttpUrl } from '../lib/mediaUtils';
 
@@ -29,8 +26,6 @@ export function JournalDetailPage() {
     currentIndex >= 0 && currentIndex < publicEntries.length - 1
       ? publicEntries[currentIndex + 1]
       : undefined;
-
-  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   if (!entry) {
     return (
@@ -80,9 +75,7 @@ export function JournalDetailPage() {
     icon: typeof MapPin;
   }>;
 
-  const canInspectPhoto =
-    entry.formatGroup === 'Creative Work' ||
-    (entry.subtype === 'Mountain Hike' && Boolean(coverImage));
+  const hasGallery = Boolean(entry.galleryImages && entry.galleryImages.length > 0);
 
   const structuredData = {
     '@type': 'BlogPosting',
@@ -157,35 +150,24 @@ export function JournalDetailPage() {
           )}
         </header>
 
-        {(entry.visual || coverImage) && (
+        {(entry.visual || coverImage || hasGallery) && (
           <div className="mt-9">
-            <EditorialVisual
-              variant={entry.visual?.kind === 'sketch-study' ? 'sketch-study' : 'editorial-frame'}
-              tone={entry.visual?.tone || (entry.subtype === 'Mountain Hike' ? 'forest' : 'sage')}
+            <PhotoCollage
+              primaryImage={coverImage}
+              galleryImages={entry.galleryImages}
               title={entry.title}
               caption={entry.visual?.caption}
+              fallbackVariant={
+                entry.visual?.kind === 'sketch-study' ? 'sketch-study' : 'editorial-frame'
+              }
+              fallbackTone={
+                entry.visual?.tone || (entry.subtype === 'Mountain Hike' ? 'forest' : 'sage')
+              }
               badgeLabel={entry.subtype}
-              imageUrl={coverImage}
               hideTitle
               priority
               className="min-h-[260px]"
             />
-            {canInspectPhoto && (
-              <div className="mt-3 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setLightboxOpen(true)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface-subtle)]"
-                >
-                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {entry.subtype === 'Mountain Hike'
-                      ? 'Open Fullscreen Photo'
-                      : 'Open Fullscreen View'}
-                  </span>
-                </button>
-              </div>
-            )}
           </div>
         )}
 
@@ -297,8 +279,6 @@ export function JournalDetailPage() {
           )}
         </footer>
       </article>
-
-      <LightboxModal entry={lightboxOpen ? entry : null} onClose={() => setLightboxOpen(false)} />
     </MainLayout>
   );
 }

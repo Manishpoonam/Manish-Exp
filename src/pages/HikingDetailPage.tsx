@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -7,14 +6,11 @@ import {
   Compass,
   ExternalLink,
   MapPin,
-  Maximize2,
   Mountain,
-  X,
 } from 'lucide-react';
 import { motion, useReducedMotion, useScroll } from 'motion/react';
 import { MainLayout } from '../layouts/MainLayout';
-import { EditorialVisual } from '../components/EditorialVisual';
-import { ResolvedImg } from '../components/ResolvedImg';
+import { PhotoCollage } from '../components/PhotoCollage';
 import { useSiteData } from '../context/SiteDataContext';
 import { isSafeExternalHttpUrl } from '../lib/mediaUtils';
 
@@ -23,7 +19,6 @@ export function HikingDetailPage() {
   const { siteSettings, hikingEntries } = useSiteData();
   const shouldReduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll();
-  const [photoOpen, setPhotoOpen] = useState(false);
 
   const publicHikes = hikingEntries.filter((h) => h.visibilityStatus !== 'hidden');
   const currentIndex = publicHikes.findIndex((h) => h.slug === slug);
@@ -33,15 +28,6 @@ export function HikingDetailPage() {
     currentIndex >= 0 && currentIndex < publicHikes.length - 1
       ? publicHikes[currentIndex + 1]
       : undefined;
-
-  useEffect(() => {
-    if (!photoOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPhotoOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [photoOpen]);
 
   if (!hike) {
     return (
@@ -154,31 +140,20 @@ export function HikingDetailPage() {
           </dl>
         </header>
 
-        {/* Summit Photograph */}
+        {/* Summit Photo / Editorial Collage */}
         <div className="mt-9">
-          <EditorialVisual
-            variant="editorial-frame"
-            tone="forest"
+          <PhotoCollage
+            primaryImage={coverImage}
+            galleryImages={hike.galleryImages}
             title={hike.mountainName}
             caption={hike.photoCaption}
+            fallbackVariant="editorial-frame"
+            fallbackTone="forest"
             badgeLabel={hike.achievementStatus}
-            imageUrl={coverImage}
             hideTitle
             priority
             className="min-h-[260px]"
           />
-          {coverImage && (
-            <div className="mt-3 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setPhotoOpen(true)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface-subtle)]"
-              >
-                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Open Fullscreen Photo</span>
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Key Achievements & Trail Highlights */}
@@ -282,57 +257,6 @@ export function HikingDetailPage() {
           )}
         </footer>
       </article>
-
-      {/* Fullscreen Summit Photo Lightbox */}
-      {photoOpen && coverImage && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs sm:p-8"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="hike-photo-title"
-          onClick={() => setPhotoOpen(false)}
-        >
-          <div
-            className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 text-[var(--ink)] shadow-2xl sm:p-7"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="font-mono text-xs text-[var(--ink-muted)]">
-                  {hike.mountainName} · {hike.region}
-                  {hike.elevation ? ` · ${hike.elevation}` : ''}
-                </p>
-                <h2
-                  id="hike-photo-title"
-                  className="font-editorial mt-1 text-xl font-medium tracking-tight text-[var(--ink)]"
-                >
-                  {hike.title}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPhotoOpen(false)}
-                aria-label="Close summit photo"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--ink)] transition-colors hover:bg-[var(--surface-subtle)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-5">
-              <ResolvedImg
-                src={coverImage}
-                alt={hike.photoCaption || hike.mountainName}
-                className="max-h-[68vh] w-full rounded-lg object-contain"
-              />
-              {hike.photoCaption && (
-                <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                  {hike.photoCaption}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </MainLayout>
   );
 }

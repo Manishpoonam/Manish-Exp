@@ -16,8 +16,10 @@ import {
   createEmptyMountainHikeEntry,
   INPUT_CLASS,
   LABEL_CLASS,
+  type CropAspectPreset,
 } from './adminTypes';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+import { ExtraGalleryEditor } from './ExtraGalleryEditor';
 import { ResolvedImg } from '../ResolvedImg';
 
 interface JournalMediaTabProps {
@@ -32,7 +34,11 @@ interface JournalMediaTabProps {
   onDeleteBook: (id: string) => Promise<void>;
   onUpsertMedia: (media: LiveExternalMedia) => Promise<void>;
   onDeleteMedia: (id: string) => Promise<void>;
-  onUploadImage: (file: File, assetName: string) => Promise<string | null>;
+  onUploadImage: (
+    file: File,
+    assetName: string,
+    defaultPreset?: CropAspectPreset
+  ) => Promise<string | null>;
   onNotify: (type: 'ok' | 'err', text: string) => void;
 }
 
@@ -88,6 +94,10 @@ export function JournalMediaTab({
         ...editingEntry,
         body: editingEntry.body.map((p) => p.trim()).filter(Boolean),
         tags: editingEntry.tags.map((t) => t.trim()).filter(Boolean),
+        galleryImages: (editingEntry.galleryImages || [])
+          .map((u) => u.trim())
+          .filter(Boolean)
+          .slice(0, 2),
       });
       onNotify('ok', `Saved journal entry "${editingEntry.title}".`);
       setEditingEntry(null);
@@ -122,7 +132,13 @@ export function JournalMediaTab({
     const file = inputEl.files?.[0];
     if (!file || !editingEntry) return;
     try {
-      const url = await onUploadImage(file, `journal-${editingEntry.slug || 'visual'}`);
+      const preset: CropAspectPreset =
+        editingEntry.subtype === 'Mountain Hike'
+          ? 'trail'
+          : editingEntry.formatGroup === 'Creative Work'
+            ? 'gallery'
+            : 'cover';
+      const url = await onUploadImage(file, `journal-${editingEntry.slug || 'visual'}`, preset);
       if (url) {
         setEditingEntry((prev) =>
           prev
@@ -138,7 +154,6 @@ export function JournalMediaTab({
               }
             : null
         );
-        onNotify('ok', 'Journal photo optimized and saved to cloud. Remember to save entry.');
       }
     } finally {
       inputEl.value = '';
@@ -173,10 +188,9 @@ export function JournalMediaTab({
     const file = inputEl.files?.[0];
     if (!file || !editingBook) return;
     try {
-      const url = await onUploadImage(file, `book-${editingBook.id || 'cover'}`);
+      const url = await onUploadImage(file, `book-${editingBook.id || 'cover'}`, 'book');
       if (url) {
         setEditingBook((prev) => (prev ? { ...prev, coverImageUrl: url } : null));
-        onNotify('ok', 'Book cover optimized and saved to cloud. Remember to save book.');
       }
     } finally {
       inputEl.value = '';
@@ -513,6 +527,19 @@ export function JournalMediaTab({
                     />
                   </div>
                 )}
+              </div>
+
+              <div className="mt-4">
+                <ExtraGalleryEditor
+                  busy={busy}
+                  images={editingEntry.galleryImages || []}
+                  assetPrefix={`journal-${editingEntry.slug || 'entry'}`}
+                  onChange={(nextImages) =>
+                    setEditingEntry({ ...editingEntry, galleryImages: nextImages })
+                  }
+                  onUploadImage={onUploadImage}
+                  onNotify={onNotify}
+                />
               </div>
             </div>
 

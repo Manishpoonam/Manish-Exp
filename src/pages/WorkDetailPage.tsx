@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ArrowUpRight, ExternalLink } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
-import { EditorialVisual } from '../components/EditorialVisual';
+import { PhotoCollage } from '../components/PhotoCollage';
 import { ProjectCard } from '../components/ProjectCard';
 import { useSiteData } from '../context/SiteDataContext';
 
@@ -187,13 +187,14 @@ export function WorkDetailPage() {
             </div>
 
             <div className="mt-10">
-              <EditorialVisual
-                variant="project"
-                tone={project.visual.tone}
+              <PhotoCollage
+                primaryImage={project.imageUrl}
+                galleryImages={project.galleryImages}
                 title={project.title}
                 caption={project.visual.caption}
+                fallbackVariant="project"
+                fallbackTone={project.visual.tone}
                 badgeLabel={project.visual.aspectLabel}
-                imageUrl={project.imageUrl}
                 hideTitle
                 priority
                 className="min-h-[280px] sm:min-h-[380px] max-h-[520px]"

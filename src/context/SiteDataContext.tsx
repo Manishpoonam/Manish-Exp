@@ -336,6 +336,9 @@ function mapProjectDoc(id: string, d: DocumentData): LiveProject {
       aspectLabel: String(d.visualLabel || 'Project Preview'),
     },
     imageUrl: typeof d.imageUrl === 'string' ? d.imageUrl : '',
+    galleryImages: Array.isArray(d.galleryImages)
+      ? d.galleryImages.map(String).filter(Boolean).slice(0, 2)
+      : [],
     overview: String(d.overview || ''),
     problem: String(d.problem || ''),
     myRole: Array.isArray(d.myRole) ? d.myRole.map(String) : [],
@@ -384,6 +387,9 @@ function mapJournalDoc(id: string, d: DocumentData): LiveJournalEntry {
         : undefined,
     imageUrl: storedImageUrl,
     defaultImageUrl: matchingDefault?.defaultImageUrl,
+    galleryImages: Array.isArray(d.galleryImages)
+      ? d.galleryImages.map(String).filter(Boolean).slice(0, 2)
+      : [],
     hikeLocation: typeof d.hikeLocation === 'string' ? d.hikeLocation : '',
     hikeElevation: typeof d.hikeElevation === 'string' ? d.hikeElevation : '',
     hikeDifficulty: typeof d.hikeDifficulty === 'string' ? d.hikeDifficulty : '',
@@ -474,6 +480,9 @@ function mapHikingDoc(id: string, d: DocumentData): LiveHikingEntry {
     highlights: Array.isArray(d.highlights) ? d.highlights.map(String) : [],
     imageUrl: storedImageUrl,
     defaultImageUrl: matchingDefault?.defaultImageUrl,
+    galleryImages: Array.isArray(d.galleryImages)
+      ? d.galleryImages.map(String).filter(Boolean).slice(0, 2)
+      : [],
     photoCaption: typeof d.photoCaption === 'string' ? d.photoCaption : '',
     socialMemoriesUrl: typeof d.socialMemoriesUrl === 'string' ? d.socialMemoriesUrl : '',
     socialMemoriesLabel: typeof d.socialMemoriesLabel === 'string' ? d.socialMemoriesLabel : '',
@@ -917,6 +926,10 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
         visualLabel: project.visual.aspectLabel.trim().slice(0, 80),
         visualIsPlaceholder: Boolean(project.visual.isPlaceholder),
         imageUrl: (project.imageUrl || '').trim().slice(0, 1000),
+        galleryImages: (project.galleryImages || [])
+          .map((u) => u.trim().slice(0, 1000))
+          .filter(Boolean)
+          .slice(0, 2),
         overview: project.overview.trim().slice(0, 2500),
         problem: project.problem.trim().slice(0, 2500),
         myRole: project.myRole.map((r) => r.trim()).filter(Boolean).slice(0, 20),
@@ -965,6 +978,10 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
         editorialBadge: entry.status,
         relatedProjectSlug: (entry.relatedProjectSlug || '').trim().slice(0, 128),
         imageUrl: (entry.imageUrl || '').trim().slice(0, 1000),
+        galleryImages: (entry.galleryImages || [])
+          .map((u) => u.trim().slice(0, 1000))
+          .filter(Boolean)
+          .slice(0, 2),
         visualCaption: (entry.visual?.caption || '').trim().slice(0, 300),
         visualTone: entry.visual?.tone || (entry.subtype === 'Mountain Hike' ? 'forest' : 'sage'),
         hikeLocation: (entry.hikeLocation || '').trim().slice(0, 140),
@@ -1063,6 +1080,10 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
         blogBody: entry.blogBody.map((p) => p.trim()).filter(Boolean).slice(0, 50),
         highlights: entry.highlights.map((h) => h.trim()).filter(Boolean).slice(0, 15),
         imageUrl: (entry.imageUrl || '').trim().slice(0, 1000),
+        galleryImages: (entry.galleryImages || [])
+          .map((u) => u.trim().slice(0, 1000))
+          .filter(Boolean)
+          .slice(0, 2),
         photoCaption: (entry.photoCaption || '').trim().slice(0, 300),
         socialMemoriesUrl: (entry.socialMemoriesUrl || '').trim().slice(0, 400),
         socialMemoriesLabel: (entry.socialMemoriesLabel || '').trim().slice(0, 120),

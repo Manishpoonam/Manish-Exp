@@ -8,8 +8,14 @@ import {
   type HikingAchievementStatus,
   type HikingDifficulty,
 } from '../../content/hiking';
-import { createEmptyHikingEntry, INPUT_CLASS, LABEL_CLASS } from './adminTypes';
+import {
+  createEmptyHikingEntry,
+  INPUT_CLASS,
+  LABEL_CLASS,
+  type CropAspectPreset,
+} from './adminTypes';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+import { ExtraGalleryEditor } from './ExtraGalleryEditor';
 import { ResolvedImg } from '../ResolvedImg';
 
 interface HikingTabProps {
@@ -17,7 +23,11 @@ interface HikingTabProps {
   hikingEntries: LiveHikingEntry[];
   onUpsertHike: (entry: LiveHikingEntry) => Promise<void>;
   onDeleteHike: (slug: string) => Promise<void>;
-  onUploadImage: (file: File, assetName: string) => Promise<string | null>;
+  onUploadImage: (
+    file: File,
+    assetName: string,
+    defaultPreset?: CropAspectPreset
+  ) => Promise<string | null>;
   onNotify: (type: 'ok' | 'err', text: string) => void;
 }
 
@@ -59,6 +69,7 @@ export function HikingTab({
         ...editing,
         blogBody: editing.blogBody.map((p) => p.trim()).filter(Boolean),
         highlights: editing.highlights.map((h) => h.trim()).filter(Boolean),
+        galleryImages: (editing.galleryImages || []).map((u) => u.trim()).filter(Boolean).slice(0, 2),
       });
       onNotify('ok', `Saved mountain hike "${editing.mountainName}".`);
       setEditing(null);
@@ -74,10 +85,9 @@ export function HikingTab({
     const file = inputEl.files?.[0];
     if (!file || !editing) return;
     try {
-      const url = await onUploadImage(file, `hiking-${editing.slug || 'summit'}`);
+      const url = await onUploadImage(file, `hiking-${editing.slug || 'summit'}`, 'trail');
       if (url) {
         setEditing((prev) => (prev ? { ...prev, imageUrl: url } : null));
-        onNotify('ok', 'Summit photo optimized and saved to cloud. Click Save Climb to publish.');
       }
     } finally {
       inputEl.value = '';
@@ -417,6 +427,17 @@ export function HikingTab({
                   />
                 </div>
               )}
+
+              <div className="sm:col-span-3">
+                <ExtraGalleryEditor
+                  busy={busy}
+                  images={editing.galleryImages || []}
+                  assetPrefix={`hiking-${editing.slug || 'climb'}`}
+                  onChange={(nextImages) => setEditing({ ...editing, galleryImages: nextImages })}
+                  onUploadImage={onUploadImage}
+                  onNotify={onNotify}
+                />
+              </div>
 
               <div className="sm:col-span-2">
                 <label className={LABEL_CLASS}>

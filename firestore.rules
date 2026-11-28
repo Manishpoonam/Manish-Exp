@@ -168,6 +168,7 @@ service cloud.firestore {
           'visualLabel',
           'visualIsPlaceholder',
           'imageUrl',
+          'galleryImages',
           'overview',
           'problem',
           'myRole',
@@ -203,6 +204,7 @@ service cloud.firestore {
         isOptionalString(data, 'visualLabel', 80) &&
         (!('visualIsPlaceholder' in data) || data.visualIsPlaceholder is bool) &&
         isOptionalString(data, 'imageUrl', 1000) &&
+        (!('galleryImages' in data) || isValidStringList(data, 'galleryImages', 2)) &&
         isValidString(data.overview, 10, 2500) &&
         isValidString(data.problem, 10, 2500) &&
         (!('myRole' in data) || isValidStringList(data, 'myRole', 20)) &&
@@ -251,6 +253,7 @@ service cloud.firestore {
           'editorialBadge',
           'relatedProjectSlug',
           'imageUrl',
+          'galleryImages',
           'visualCaption',
           'visualTone',
           'hikeLocation',
@@ -286,6 +289,7 @@ service cloud.firestore {
         isOptionalString(data, 'editorialBadge', 80) &&
         isOptionalString(data, 'relatedProjectSlug', 128) &&
         isOptionalString(data, 'imageUrl', 1000) &&
+        (!('galleryImages' in data) || isValidStringList(data, 'galleryImages', 2)) &&
         isOptionalString(data, 'visualCaption', 300) &&
         (!('visualTone' in data) || data.visualTone in ['ivory', 'sage', 'terracotta', 'forest']) &&
         isOptionalString(data, 'hikeLocation', 140) &&
@@ -440,6 +444,7 @@ service cloud.firestore {
           'blogBody',
           'highlights',
           'imageUrl',
+          'galleryImages',
           'photoCaption',
           'socialMemoriesUrl',
           'socialMemoriesLabel',
@@ -463,6 +468,7 @@ service cloud.firestore {
         isValidStringList(data, 'blogBody', 50) &&
         isValidStringList(data, 'highlights', 15) &&
         isOptionalString(data, 'imageUrl', 1000) &&
+        (!('galleryImages' in data) || isValidStringList(data, 'galleryImages', 2)) &&
         isOptionalString(data, 'photoCaption', 300) &&
         isOptionalString(data, 'socialMemoriesUrl', 400) &&
         isOptionalString(data, 'socialMemoriesLabel', 120) &&

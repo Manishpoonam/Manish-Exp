@@ -18,6 +18,8 @@ import type {
   LiveProject,
 } from '../../context/SiteDataContext';
 
+export type CropAspectPreset = 'cover' | 'trail' | 'portrait' | 'book' | 'square' | 'gallery';
+
 export type AdminTab =
   | 'overview'
   | 'inbox'
@@ -115,6 +117,7 @@ export function createEmptyProject(): LiveProject {
       aspectLabel: 'Project Preview',
     },
     imageUrl: '',
+    galleryImages: [],
     overview: '',
     problem: '',
     myRole: [''],
@@ -153,6 +156,7 @@ export function createEmptyJournalEntry(): LiveJournalEntry {
     visibilityStatus: 'hidden',
     relatedProjectSlug: '',
     imageUrl: '',
+    galleryImages: [],
     hikeLocation: '',
     hikeElevation: '',
     hikeDifficulty: '',
@@ -190,6 +194,7 @@ export function createEmptyMountainHikeEntry(): LiveJournalEntry {
     visibilityStatus: 'published',
     relatedProjectSlug: '',
     imageUrl: '',
+    galleryImages: [],
     hikeLocation: '',
     hikeElevation: '',
     hikeDifficulty: '',
@@ -256,6 +261,7 @@ export function createEmptyHikingEntry(): LiveHikingEntry {
     blogBody: [''],
     highlights: [''],
     imageUrl: '',
+    galleryImages: [],
     photoCaption: '',
     socialMemoriesUrl: '',
     socialMemoriesLabel: 'See more memories on Instagram',

@@ -13,9 +13,10 @@ import {
 } from '../context/SiteDataContext';
 import { OWNER_ADMIN_EMAIL } from '../lib/firebase';
 import { useResume } from '../components/ResumeContext';
-import { compressImageForUpload, fileToDataUrl } from '../lib/mediaUtils';
+import { fileToDataUrl } from '../lib/mediaUtils';
 import { saveMediaAssetToFirestore } from '../lib/mediaStore';
-import { NAV_TABS, type AdminTab } from '../components/admin/adminTypes';
+import { NAV_TABS, type AdminTab, type CropAspectPreset } from '../components/admin/adminTypes';
+import { ImageCropModal } from '../components/admin/ImageCropModal';
 import { OverviewAssetsTab } from '../components/admin/OverviewAssetsTab';
 import { InboxTab } from '../components/admin/InboxTab';
 import { HomeHeroTab } from '../components/admin/HomeHeroTab';
@@ -73,6 +74,13 @@ export function AdminPage() {
     null
   );
   const [busy, setBusy] = useState(false);
+  const [pendingCrop, setPendingCrop] = useState<{
+    file: File;
+    assetName: string;
+    defaultPreset: CropAspectPreset;
+    title: string;
+    resolve: (url: string | null) => void;
+  } | null>(null);
 
   const [settingsDraft, setSettingsDraft] = useState<LiveSiteSettings>(siteSettings);
   useEffect(() => {
@@ -172,18 +180,34 @@ export function AdminPage() {
   }, [getIdToken, refreshResumeStatus, notify]);
 
   const handleUploadImageAsset = useCallback(
-    async (file: File, assetName: string): Promise<string | null> => {
-      setBusy(true);
-      try {
-        const dataUrl = await compressImageForUpload(file, 1280, 0.84, 280000);
-        const mediaRef = await saveMediaAssetToFirestore(assetName, dataUrl);
-        return mediaRef;
-      } catch (err) {
-        notify('err', err instanceof Error ? err.message : 'Image upload failed.');
-        return null;
-      } finally {
-        setBusy(false);
+    (
+      file: File,
+      assetName: string,
+      defaultPreset: CropAspectPreset = 'cover'
+    ): Promise<string | null> => {
+      if (file.type && !file.type.startsWith('image/')) {
+        notify('err', 'Please select a valid image file (JPG, PNG, or WebP).');
+        return Promise.resolve(null);
       }
+
+      const titleByPreset: Record<CropAspectPreset, string> = {
+        cover: 'Frame Cover Photo',
+        trail: 'Frame Mountain / Summit Photo',
+        gallery: 'Frame Collage Photo',
+        portrait: 'Frame Portrait Photo',
+        book: 'Frame Book Cover',
+        square: 'Frame Square Photo',
+      };
+
+      return new Promise((resolve) => {
+        setPendingCrop({
+          file,
+          assetName,
+          defaultPreset,
+          title: titleByPreset[defaultPreset] || 'Frame & Compress Photo',
+          resolve,
+        });
+      });
     },
     [notify]
   );
@@ -194,12 +218,12 @@ export function AdminPage() {
       const file = inputEl.files?.[0];
       if (!file) return;
       try {
-        const url = await handleUploadImageAsset(file, 'manish-portrait');
+        const url = await handleUploadImageAsset(file, 'manish-portrait', 'portrait');
         if (url) {
           const next = { ...settingsDraft, portraitImageUrl: url };
           setSettingsDraft(next);
           await saveSiteSettings(next);
-          notify('ok', 'Authentic portrait optimized and saved to cloud.');
+          notify('ok', 'Portrait cropped, compressed, and saved live to cloud.');
         }
       } finally {
         inputEl.value = '';
@@ -560,6 +584,41 @@ export function AdminPage() {
           )}
         </main>
       </div>
+
+      {pendingCrop && (
+        <ImageCropModal
+          file={pendingCrop.file}
+          defaultPreset={pendingCrop.defaultPreset}
+          title={pendingCrop.title}
+          onCancel={() => {
+            const current = pendingCrop;
+            setPendingCrop(null);
+            current.resolve(null);
+          }}
+          onConfirm={async (compressed) => {
+            const current = pendingCrop;
+            setBusy(true);
+            try {
+              const mediaRef = await saveMediaAssetToFirestore(
+                current.assetName,
+                compressed.dataUrl
+              );
+              setPendingCrop(null);
+              notify(
+                'ok',
+                `Photo cropped & saved (${compressed.sizeKB} KB ${compressed.format}, ${compressed.width}×${compressed.height}) — remember to save your entry.`
+              );
+              current.resolve(mediaRef);
+            } catch (err) {
+              notify('err', err instanceof Error ? err.message : 'Image upload failed.');
+              setPendingCrop(null);
+              current.resolve(null);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

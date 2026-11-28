@@ -20,6 +20,7 @@ export interface HikingEntry {
   highlights: string[];
   imageUrl?: string;
   defaultImageUrl?: string;
+  galleryImages?: string[];
   photoCaption: string;
   socialMemoriesUrl?: string;
   socialMemoriesLabel?: string;

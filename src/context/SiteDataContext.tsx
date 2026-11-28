@@ -47,6 +47,12 @@ import {
   type JournalEntry,
 } from '../content/journal';
 import { MILESTONES, type MilestoneItem } from '../content/milestones';
+import {
+  HIKING_ENTRIES,
+  type HikingAchievementStatus,
+  type HikingDifficulty,
+  type HikingEntry,
+} from '../content/hiking';
 
 export interface LiveSiteSettings {
   ownerName: string;
@@ -106,6 +112,10 @@ export interface LiveExternalMedia extends ExternalMediaHighlight {
   visibility: 'public' | 'hidden';
 }
 
+export interface LiveHikingEntry extends HikingEntry {
+  visibilityStatus: 'published' | 'hidden';
+}
+
 export interface ContactEnquiryRecord {
   id: string;
   name: string;
@@ -133,6 +143,11 @@ const DEFAULT_ABOUT_INTERESTS = [
   {
     title: 'Drawing & Visual Observation',
     detail: 'Slowing down through sketching, photography, and written reflection.',
+  },
+  {
+    title: 'Mountain Hiking & Trail Exploration',
+    detail:
+      'Stepping onto high-altitude trails, documenting new mountain climbs, and sharing field stories and memories.',
   },
 ];
 
@@ -215,6 +230,14 @@ function buildDefaultExternalMedia(): LiveExternalMedia[] {
   return EXTERNAL_MEDIA_HIGHLIGHTS.map((m) => ({
     ...m,
     visibility: 'public',
+  }));
+}
+
+function buildDefaultHiking(): LiveHikingEntry[] {
+  return HIKING_ENTRIES.map((h) => ({
+    ...h,
+    visibilityStatus: 'published',
+    imageUrl: '',
   }));
 }
 
@@ -322,8 +345,11 @@ function mapProjectDoc(id: string, d: DocumentData): LiveProject {
 
 function mapJournalDoc(id: string, d: DocumentData): LiveJournalEntry {
   const editorialBadge = String(d.editorialBadge || 'published');
+  const slug = String(d.slug || id);
+  const matchingDefault = JOURNAL_ENTRIES.find((item) => item.slug === slug);
+  const storedImageUrl = typeof d.imageUrl === 'string' ? d.imageUrl : '';
   return {
-    slug: String(d.slug || id),
+    slug,
     title: String(d.title || ''),
     formatGroup: d.formatGroup,
     subtype: d.subtype,
@@ -340,14 +366,24 @@ function mapJournalDoc(id: string, d: DocumentData): LiveJournalEntry {
       typeof d.relatedProjectSlug === 'string' && d.relatedProjectSlug
         ? d.relatedProjectSlug
         : undefined,
-    imageUrl: typeof d.imageUrl === 'string' ? d.imageUrl : '',
+    imageUrl: storedImageUrl,
+    defaultImageUrl: matchingDefault?.defaultImageUrl,
+    hikeLocation: typeof d.hikeLocation === 'string' ? d.hikeLocation : '',
+    hikeElevation: typeof d.hikeElevation === 'string' ? d.hikeElevation : '',
+    hikeDifficulty: typeof d.hikeDifficulty === 'string' ? d.hikeDifficulty : '',
+    socialMemoriesUrl: typeof d.socialMemoriesUrl === 'string' ? d.socialMemoriesUrl : '',
+    socialMemoriesLabel: typeof d.socialMemoriesLabel === 'string' ? d.socialMemoriesLabel : '',
     visual:
-      d.visualCaption || d.imageUrl || d.formatGroup === 'Creative Work'
+      d.visualCaption ||
+      storedImageUrl ||
+      matchingDefault?.defaultImageUrl ||
+      d.formatGroup === 'Creative Work' ||
+      d.subtype === 'Mountain Hike'
         ? {
             kind: d.formatGroup === 'Creative Work' ? 'sketch-study' : 'editorial-frame',
             caption: String(d.visualCaption || ''),
-            isPlaceholder: !d.imageUrl,
-            tone: d.visualTone || 'sage',
+            isPlaceholder: !storedImageUrl,
+            tone: d.visualTone || (d.subtype === 'Mountain Hike' ? 'forest' : 'sage'),
           }
         : undefined,
   };
@@ -385,6 +421,53 @@ function mapExternalMediaDoc(id: string, d: DocumentData): LiveExternalMedia {
   };
 }
 
+function mapHikingDoc(id: string, d: DocumentData): LiveHikingEntry {
+  const slug = String(d.slug || id);
+  const matchingDefault = HIKING_ENTRIES.find((item) => item.slug === slug);
+  const storedImageUrl = typeof d.imageUrl === 'string' ? d.imageUrl : '';
+  const rawDifficulty = String(d.difficulty || 'Moderate');
+  const difficulty: HikingDifficulty =
+    rawDifficulty === 'Easy' ||
+    rawDifficulty === 'Moderate' ||
+    rawDifficulty === 'Challenging' ||
+    rawDifficulty === 'Expedition'
+      ? rawDifficulty
+      : 'Moderate';
+  const rawAchievement = String(d.achievementStatus || 'Summited');
+  const achievementStatus: HikingAchievementStatus =
+    rawAchievement === 'Summited' ||
+    rawAchievement === 'Completed' ||
+    rawAchievement === 'Attempted' ||
+    rawAchievement === 'Planned'
+      ? rawAchievement
+      : 'Summited';
+
+  return {
+    slug,
+    mountainName: String(d.mountainName || ''),
+    title: String(d.title || ''),
+    region: String(d.region || ''),
+    elevation: typeof d.elevation === 'string' ? d.elevation : '',
+    distance: typeof d.distance === 'string' ? d.distance : '',
+    duration: typeof d.duration === 'string' ? d.duration : '',
+    difficulty,
+    dateHiked: String(d.dateHiked || ''),
+    achievementStatus,
+    experienceSummary: String(d.experienceSummary || ''),
+    blogBody: Array.isArray(d.blogBody) ? d.blogBody.map(String) : [],
+    highlights: Array.isArray(d.highlights) ? d.highlights.map(String) : [],
+    imageUrl: storedImageUrl,
+    defaultImageUrl: matchingDefault?.defaultImageUrl,
+    photoCaption: typeof d.photoCaption === 'string' ? d.photoCaption : '',
+    socialMemoriesUrl: typeof d.socialMemoriesUrl === 'string' ? d.socialMemoriesUrl : '',
+    socialMemoriesLabel: typeof d.socialMemoriesLabel === 'string' ? d.socialMemoriesLabel : '',
+    featured: Boolean(d.featured),
+    visibilityStatus: d.status === 'hidden' ? 'hidden' : 'published',
+    editorialBadge: d.editorialBadge === 'draft' ? 'draft' : 'published',
+    sortOrder: typeof d.sortOrder === 'number' ? d.sortOrder : 50,
+  };
+}
+
 interface SiteDataContextValue {
   authReady: boolean;
   user: User | null;
@@ -398,6 +481,7 @@ interface SiteDataContextValue {
   journalEntries: LiveJournalEntry[];
   milestones: LiveMilestone[];
   externalMedia: LiveExternalMedia[];
+  hikingEntries: LiveHikingEntry[];
   contactMessages: ContactEnquiryRecord[];
 
   hasFirestoreSettings: boolean;
@@ -405,6 +489,7 @@ interface SiteDataContextValue {
   firestoreJournalCount: number;
   firestoreMilestoneCount: number;
   firestoreMediaCount: number;
+  firestoreHikingCount: number;
 
   seedDefaultsToFirestore: () => Promise<void>;
   saveSiteSettings: (settings: LiveSiteSettings) => Promise<void>;
@@ -416,6 +501,8 @@ interface SiteDataContextValue {
   deleteMilestone: (id: string) => Promise<void>;
   upsertExternalMedia: (media: LiveExternalMedia) => Promise<void>;
   deleteExternalMedia: (id: string) => Promise<void>;
+  upsertHikingEntry: (entry: LiveHikingEntry) => Promise<void>;
+  deleteHikingEntry: (slug: string) => Promise<void>;
   submitContactToFirestore: (payload: {
     name: string;
     email: string;
@@ -449,6 +536,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   const [milestones, setMilestones] = useState<LiveMilestone[]>(buildDefaultMilestones);
   const [externalMedia, setExternalMedia] =
     useState<LiveExternalMedia[]>(buildDefaultExternalMedia);
+  const [hikingEntries, setHikingEntries] = useState<LiveHikingEntry[]>(buildDefaultHiking);
   const [contactMessages, setContactMessages] = useState<ContactEnquiryRecord[]>([]);
 
   const [hasFirestoreSettings, setHasFirestoreSettings] = useState(false);
@@ -456,6 +544,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   const [firestoreJournalCount, setFirestoreJournalCount] = useState(0);
   const [firestoreMilestoneCount, setFirestoreMilestoneCount] = useState(0);
   const [firestoreMediaCount, setFirestoreMediaCount] = useState(0);
+  const [firestoreHikingCount, setFirestoreHikingCount] = useState(0);
 
   const isAdmin = Boolean(
     user && user.email === OWNER_ADMIN_EMAIL && user.emailVerified === true
@@ -485,7 +574,8 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
         getDocs(query(collection(db, 'journal'), where('status', '==', 'published'))),
         getDocs(query(collection(db, 'milestones'), where('visibility', '==', 'public'))),
         getDocs(query(collection(db, 'externalMedia'), where('visibility', '==', 'public'))),
-      ]).then(([settingsRes, projectsRes, journalRes, milestonesRes, mediaRes]) => {
+        getDocs(query(collection(db, 'hiking'), where('status', '==', 'published'))),
+      ]).then(([settingsRes, projectsRes, journalRes, milestonesRes, mediaRes, hikingRes]) => {
         if (cancelled) return;
 
         if (settingsRes.status === 'fulfilled' && settingsRes.value.exists()) {
@@ -534,6 +624,18 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
             snap.empty
               ? buildDefaultExternalMedia()
               : snap.docs.map((d) => mapExternalMediaDoc(d.id, d.data()))
+          );
+        }
+
+        if (hikingRes.status === 'fulfilled') {
+          const snap = hikingRes.value;
+          setFirestoreHikingCount(snap.size);
+          setHikingEntries(
+            snap.empty
+              ? buildDefaultHiking()
+              : snap.docs
+                  .map((d) => mapHikingDoc(d.id, d.data()))
+                  .sort((a, b) => a.sortOrder - b.sortOrder)
           );
         }
       });
@@ -606,6 +708,21 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
           setExternalMedia(snap.docs.map((d) => mapExternalMediaDoc(d.id, d.data())));
         },
         (error) => console.warn('ExternalMedia snapshot warning:', error.message)
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'hiking')),
+        (snap) => {
+          setFirestoreHikingCount(snap.size);
+          setHikingEntries(
+            snap.docs
+              .map((d) => mapHikingDoc(d.id, d.data()))
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+          );
+        },
+        (error) => console.warn('Hiking snapshot warning:', error.message)
       )
     );
 
@@ -766,22 +883,27 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     try {
       await setDoc(doc(db, 'journal', cleanSlug), {
         slug: cleanSlug,
-        title: entry.title.trim(),
+        title: entry.title.trim().slice(0, 200),
         formatGroup: entry.formatGroup,
         subtype: entry.subtype,
-        date: entry.date.trim(),
-        readTimeOrMedium: entry.readTimeOrMedium.trim(),
-        excerpt: entry.excerpt.trim(),
-        body: entry.body,
-        tags: entry.tags,
+        date: entry.date.trim().slice(0, 80),
+        readTimeOrMedium: entry.readTimeOrMedium.trim().slice(0, 120),
+        excerpt: entry.excerpt.trim().slice(0, 600),
+        body: entry.body.slice(0, 50),
+        tags: entry.tags.slice(0, 10),
         featured: Boolean(entry.featured),
         featuredOnHome: Boolean(entry.featuredOnHome),
         status: entry.visibilityStatus,
         editorialBadge: entry.status,
-        relatedProjectSlug: entry.relatedProjectSlug?.trim() || '',
-        imageUrl: entry.imageUrl?.trim() || '',
-        visualCaption: entry.visual?.caption?.trim() || '',
-        visualTone: entry.visual?.tone || 'sage',
+        relatedProjectSlug: (entry.relatedProjectSlug || '').trim().slice(0, 128),
+        imageUrl: (entry.imageUrl || '').trim().slice(0, 1000),
+        visualCaption: (entry.visual?.caption || '').trim().slice(0, 300),
+        visualTone: entry.visual?.tone || (entry.subtype === 'Mountain Hike' ? 'forest' : 'sage'),
+        hikeLocation: (entry.hikeLocation || '').trim().slice(0, 140),
+        hikeElevation: (entry.hikeElevation || '').trim().slice(0, 60),
+        hikeDifficulty: (entry.hikeDifficulty || '').trim().slice(0, 60),
+        socialMemoriesUrl: (entry.socialMemoriesUrl || '').trim().slice(0, 400),
+        socialMemoriesLabel: (entry.socialMemoriesLabel || '').trim().slice(0, 120),
         updatedAt: serverTimestamp(),
       });
     } catch (error) {
@@ -852,6 +974,46 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       await deleteDoc(doc(db, 'externalMedia', id));
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `externalMedia/${id}`);
+    }
+  }, []);
+
+  const upsertHikingEntry = useCallback(async (entry: LiveHikingEntry) => {
+    const cleanSlug = entry.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    try {
+      await setDoc(doc(db, 'hiking', cleanSlug), {
+        slug: cleanSlug,
+        mountainName: entry.mountainName.trim().slice(0, 160),
+        title: entry.title.trim().slice(0, 200),
+        region: entry.region.trim().slice(0, 140),
+        elevation: (entry.elevation || '').trim().slice(0, 60),
+        distance: (entry.distance || '').trim().slice(0, 60),
+        duration: (entry.duration || '').trim().slice(0, 60),
+        difficulty: entry.difficulty,
+        dateHiked: entry.dateHiked.trim().slice(0, 80),
+        achievementStatus: entry.achievementStatus,
+        experienceSummary: entry.experienceSummary.trim().slice(0, 600),
+        blogBody: entry.blogBody.map((p) => p.trim()).filter(Boolean).slice(0, 50),
+        highlights: entry.highlights.map((h) => h.trim()).filter(Boolean).slice(0, 15),
+        imageUrl: (entry.imageUrl || '').trim().slice(0, 1000),
+        photoCaption: (entry.photoCaption || '').trim().slice(0, 300),
+        socialMemoriesUrl: (entry.socialMemoriesUrl || '').trim().slice(0, 400),
+        socialMemoriesLabel: (entry.socialMemoriesLabel || '').trim().slice(0, 120),
+        featured: Boolean(entry.featured),
+        status: entry.visibilityStatus,
+        editorialBadge: entry.editorialBadge,
+        sortOrder: Number(entry.sortOrder) || 10,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `hiking/${cleanSlug}`);
+    }
+  }, []);
+
+  const deleteHikingEntry = useCallback(async (slug: string) => {
+    try {
+      await deleteDoc(doc(db, 'hiking', slug));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `hiking/${slug}`);
     }
   }, []);
 
@@ -957,6 +1119,11 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
             imageUrl: '',
             visualCaption: entry.visual?.caption || '',
             visualTone: entry.visual?.tone || 'sage',
+            hikeLocation: entry.hikeLocation || '',
+            hikeElevation: entry.hikeElevation || '',
+            hikeDifficulty: entry.hikeDifficulty || '',
+            socialMemoriesUrl: entry.socialMemoriesUrl || '',
+            socialMemoriesLabel: entry.socialMemoriesLabel || '',
             updatedAt: serverTimestamp(),
           });
         }
@@ -995,6 +1162,34 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
           });
         }
       }
+      if (firestoreHikingCount === 0) {
+        for (const hike of buildDefaultHiking()) {
+          batch.set(doc(db, 'hiking', hike.slug), {
+            slug: hike.slug,
+            mountainName: hike.mountainName,
+            title: hike.title,
+            region: hike.region,
+            elevation: hike.elevation,
+            distance: hike.distance,
+            duration: hike.duration,
+            difficulty: hike.difficulty,
+            dateHiked: hike.dateHiked,
+            achievementStatus: hike.achievementStatus,
+            experienceSummary: hike.experienceSummary,
+            blogBody: hike.blogBody,
+            highlights: hike.highlights,
+            imageUrl: '',
+            photoCaption: hike.photoCaption,
+            socialMemoriesUrl: hike.socialMemoriesUrl || '',
+            socialMemoriesLabel: hike.socialMemoriesLabel || '',
+            featured: hike.featured,
+            status: 'published',
+            editorialBadge: hike.editorialBadge,
+            sortOrder: hike.sortOrder,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
       await batch.commit();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'seedDefaultsBatch');
@@ -1005,6 +1200,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     firestoreJournalCount,
     firestoreMilestoneCount,
     firestoreMediaCount,
+    firestoreHikingCount,
   ]);
 
   const contextValue = useMemo<SiteDataContextValue>(
@@ -1020,12 +1216,14 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       journalEntries,
       milestones,
       externalMedia,
+      hikingEntries,
       contactMessages,
       hasFirestoreSettings,
       firestoreProjectCount,
       firestoreJournalCount,
       firestoreMilestoneCount,
       firestoreMediaCount,
+      firestoreHikingCount,
       seedDefaultsToFirestore,
       saveSiteSettings,
       upsertProject,
@@ -1036,6 +1234,8 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       deleteMilestone,
       upsertExternalMedia,
       deleteExternalMedia,
+      upsertHikingEntry,
+      deleteHikingEntry,
       submitContactToFirestore,
       updateContactStatus,
       deleteContactMessage,
@@ -1052,12 +1252,14 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       journalEntries,
       milestones,
       externalMedia,
+      hikingEntries,
       contactMessages,
       hasFirestoreSettings,
       firestoreProjectCount,
       firestoreJournalCount,
       firestoreMilestoneCount,
       firestoreMediaCount,
+      firestoreHikingCount,
       seedDefaultsToFirestore,
       saveSiteSettings,
       upsertProject,
@@ -1068,6 +1270,8 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       deleteMilestone,
       upsertExternalMedia,
       deleteExternalMedia,
+      upsertHikingEntry,
+      deleteHikingEntry,
       submitContactToFirestore,
       updateContactStatus,
       deleteContactMessage,

@@ -253,6 +253,11 @@ service cloud.firestore {
           'imageUrl',
           'visualCaption',
           'visualTone',
+          'hikeLocation',
+          'hikeElevation',
+          'hikeDifficulty',
+          'socialMemoriesUrl',
+          'socialMemoriesLabel',
           'updatedAt'
         ]) &&
         isValidId(data.slug) &&
@@ -260,6 +265,7 @@ service cloud.firestore {
         data.formatGroup in ['Stories & Writing', 'Creative Work', 'Notes & Updates'] &&
         data.subtype in [
           'Personal Life Story',
+          'Mountain Hike',
           'Article',
           'Life Story',
           'Drawing',
@@ -282,6 +288,11 @@ service cloud.firestore {
         isOptionalString(data, 'imageUrl', 1000) &&
         isOptionalString(data, 'visualCaption', 300) &&
         (!('visualTone' in data) || data.visualTone in ['ivory', 'sage', 'terracotta', 'forest']) &&
+        isOptionalString(data, 'hikeLocation', 140) &&
+        isOptionalString(data, 'hikeElevation', 60) &&
+        isOptionalString(data, 'hikeDifficulty', 60) &&
+        isOptionalString(data, 'socialMemoriesUrl', 400) &&
+        isOptionalString(data, 'socialMemoriesLabel', 120) &&
         data.updatedAt == request.time;
     }
 
@@ -397,6 +408,71 @@ service cloud.firestore {
         data.createdAt == existing().createdAt;
     }
 
+    function isValidHikingEntry(data) {
+      return data.keys().hasAll([
+          'slug',
+          'mountainName',
+          'title',
+          'region',
+          'difficulty',
+          'dateHiked',
+          'achievementStatus',
+          'experienceSummary',
+          'blogBody',
+          'highlights',
+          'featured',
+          'status',
+          'sortOrder',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug',
+          'mountainName',
+          'title',
+          'region',
+          'elevation',
+          'distance',
+          'duration',
+          'difficulty',
+          'dateHiked',
+          'achievementStatus',
+          'experienceSummary',
+          'blogBody',
+          'highlights',
+          'imageUrl',
+          'photoCaption',
+          'socialMemoriesUrl',
+          'socialMemoriesLabel',
+          'featured',
+          'status',
+          'editorialBadge',
+          'sortOrder',
+          'updatedAt'
+        ]) &&
+        isValidId(data.slug) &&
+        isValidString(data.mountainName, 2, 160) &&
+        isValidString(data.title, 2, 200) &&
+        isValidString(data.region, 2, 140) &&
+        isOptionalString(data, 'elevation', 60) &&
+        isOptionalString(data, 'distance', 60) &&
+        isOptionalString(data, 'duration', 60) &&
+        data.difficulty in ['Easy', 'Moderate', 'Challenging', 'Expedition'] &&
+        isValidString(data.dateHiked, 2, 80) &&
+        data.achievementStatus in ['Summited', 'Completed', 'Attempted', 'Planned'] &&
+        isValidString(data.experienceSummary, 10, 600) &&
+        isValidStringList(data, 'blogBody', 50) &&
+        isValidStringList(data, 'highlights', 15) &&
+        isOptionalString(data, 'imageUrl', 1000) &&
+        isOptionalString(data, 'photoCaption', 300) &&
+        isOptionalString(data, 'socialMemoriesUrl', 400) &&
+        isOptionalString(data, 'socialMemoriesLabel', 120) &&
+        data.featured is bool &&
+        data.status in ['published', 'hidden'] &&
+        isOptionalString(data, 'editorialBadge', 80) &&
+        data.sortOrder is number &&
+        data.updatedAt == request.time;
+    }
+
     // Bootstrapped connection check document
     match /test/connection {
       allow get: if true;
@@ -457,6 +533,15 @@ service cloud.firestore {
         isValidContactUpdate(incoming()) &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status']);
       allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // Mountain Hiking Achievements & Blog Entries
+    match /hiking/{hikeId} {
+      allow get: if isValidId(hikeId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(hikeId) && isValidHikingEntry(incoming()) && incoming().slug == hikeId;
+      allow update: if isAdmin() && isValidId(hikeId) && isValidHikingEntry(incoming()) && incoming().slug == existing().slug;
+      allow delete: if isAdmin() && isValidId(hikeId);
     }
   }
 }

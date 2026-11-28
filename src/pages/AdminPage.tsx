@@ -20,6 +20,7 @@ import { InboxTab } from '../components/admin/InboxTab';
 import { HomeHeroTab } from '../components/admin/HomeHeroTab';
 import { WorkProjectsTab } from '../components/admin/WorkProjectsTab';
 import { JournalMediaTab } from '../components/admin/JournalMediaTab';
+import { HikingTab } from '../components/admin/HikingTab';
 import { AboutTimelineTab } from '../components/admin/AboutTimelineTab';
 import { SocialFooterTab } from '../components/admin/SocialFooterTab';
 
@@ -36,12 +37,14 @@ export function AdminPage() {
     journalEntries,
     milestones,
     externalMedia,
+    hikingEntries,
     contactMessages,
     hasFirestoreSettings,
     firestoreProjectCount,
     firestoreJournalCount,
     firestoreMilestoneCount,
     firestoreMediaCount,
+    firestoreHikingCount,
     seedDefaultsToFirestore,
     saveSiteSettings,
     upsertProject,
@@ -52,6 +55,8 @@ export function AdminPage() {
     deleteMilestone,
     upsertExternalMedia,
     deleteExternalMedia,
+    upsertHikingEntry,
+    deleteHikingEntry,
     updateContactStatus,
     deleteContactMessage,
   } = useSiteData();
@@ -290,12 +295,16 @@ export function AdminPage() {
     firestoreProjectCount === 0 ||
     firestoreJournalCount === 0 ||
     firestoreMilestoneCount === 0 ||
-    firestoreMediaCount === 0;
+    firestoreMediaCount === 0 ||
+    firestoreHikingCount === 0;
 
   const unreadCount = contactMessages.filter((m) => m.status === 'new').length;
   const publishedProjectsCount = projects.filter((p) => p.visibilityStatus === 'published').length;
   const publishedJournalCount = journalEntries.filter(
     (j) => j.visibilityStatus === 'published'
+  ).length;
+  const publishedHikingCount = hikingEntries.filter(
+    (h) => h.visibilityStatus === 'published'
   ).length;
 
   return (
@@ -442,6 +451,8 @@ export function AdminPage() {
               totalProjectCount={projects.length}
               publishedJournalCount={publishedJournalCount}
               totalJournalCount={journalEntries.length}
+              publishedHikingCount={publishedHikingCount}
+              totalHikingCount={hikingEntries.length}
               milestoneCount={milestones.length}
               externalMediaCount={externalMedia.length}
               unreadInboxCount={unreadCount}
@@ -497,6 +508,17 @@ export function AdminPage() {
               onDeleteJournal={deleteJournalEntry}
               onUpsertMedia={upsertExternalMedia}
               onDeleteMedia={deleteExternalMedia}
+              onUploadImage={handleUploadImageAsset}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === 'hiking' && (
+            <HikingTab
+              busy={busy}
+              hikingEntries={hikingEntries}
+              onUpsertHike={upsertHikingEntry}
+              onDeleteHike={deleteHikingEntry}
               onUploadImage={handleUploadImageAsset}
               onNotify={notify}
             />

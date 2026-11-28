@@ -24,6 +24,8 @@ interface OverviewAssetsTabProps {
   totalProjectCount: number;
   publishedJournalCount: number;
   totalJournalCount: number;
+  publishedHikingCount: number;
+  totalHikingCount: number;
   milestoneCount: number;
   externalMediaCount: number;
   unreadInboxCount: number;
@@ -51,6 +53,8 @@ export function OverviewAssetsTab({
   totalProjectCount,
   publishedJournalCount,
   totalJournalCount,
+  publishedHikingCount,
+  totalHikingCount,
   milestoneCount,
   externalMediaCount,
   unreadInboxCount,
@@ -109,7 +113,7 @@ export function OverviewAssetsTab({
       </div>
 
       {/* Metrics */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <button
           type="button"
           onClick={() => onNavigateTab('projects')}
@@ -118,7 +122,9 @@ export function OverviewAssetsTab({
           <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
             Work Projects
           </p>
-          <p className="mt-2 text-2xl font-semibold text-[var(--ink)]">{publishedProjectCount}</p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--ink)]">
+            {publishedProjectCount}
+          </p>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
             {totalProjectCount} total in CMS
           </p>
@@ -132,9 +138,27 @@ export function OverviewAssetsTab({
           <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
             Journal Entries
           </p>
-          <p className="mt-2 text-2xl font-semibold text-[var(--ink)]">{publishedJournalCount}</p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--ink)]">
+            {publishedJournalCount}
+          </p>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
             {totalJournalCount} total entries
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('hiking')}
+          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--border-strong)]"
+        >
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+            Hiking Logs
+          </p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--ink)]">
+            {publishedHikingCount}
+          </p>
+          <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+            {totalHikingCount} total climbs
           </p>
         </button>
 
@@ -146,7 +170,9 @@ export function OverviewAssetsTab({
           <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
             Milestones
           </p>
-          <p className="mt-2 text-2xl font-semibold text-[var(--ink)]">{milestoneCount}</p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--ink)]">
+            {milestoneCount}
+          </p>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">Journey timeline items</p>
         </button>
 
@@ -158,19 +184,23 @@ export function OverviewAssetsTab({
           <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
             IG / YT Memories
           </p>
-          <p className="mt-2 text-2xl font-semibold text-[var(--ink)]">{externalMediaCount}</p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--ink)]">
+            {externalMediaCount}
+          </p>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">Curated highlights</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigateTab('inbox')}
-          className="col-span-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--border-strong)] lg:col-span-1"
+          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--border-strong)]"
         >
           <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
             Unread Inbox
           </p>
-          <p className="mt-2 text-2xl font-semibold text-[var(--accent)]">{unreadInboxCount}</p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--accent)]">
+            {unreadInboxCount}
+          </p>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
             {totalInboxCount} total enquiries
           </p>

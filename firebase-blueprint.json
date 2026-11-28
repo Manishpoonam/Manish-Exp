@@ -129,6 +129,7 @@
           "type": "string",
           "enum": [
             "Personal Life Story",
+            "Mountain Hike",
             "Article",
             "Life Story",
             "Drawing",
@@ -152,6 +153,11 @@
         "imageUrl": { "type": "string", "maxLength": 1000 },
         "visualCaption": { "type": "string", "maxLength": 300 },
         "visualTone": { "type": "string", "enum": ["ivory", "sage", "terracotta", "forest"] },
+        "hikeLocation": { "type": "string", "maxLength": 140 },
+        "hikeElevation": { "type": "string", "maxLength": 60 },
+        "hikeDifficulty": { "type": "string", "maxLength": 60 },
+        "socialMemoriesUrl": { "type": "string", "maxLength": 400 },
+        "socialMemoriesLabel": { "type": "string", "maxLength": 120 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -250,6 +256,57 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "email", "enquiryType", "message", "status", "createdAt"]
+    },
+    "HikingEntry": {
+      "title": "HikingEntry",
+      "description": "Mountain hiking achievement, experience summary, and long-form trail blog entry managed in the Hiking CMS section.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mountainName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "elevation": { "type": "string", "maxLength": 60 },
+        "distance": { "type": "string", "maxLength": 60 },
+        "duration": { "type": "string", "maxLength": 60 },
+        "difficulty": {
+          "type": "string",
+          "enum": ["Easy", "Moderate", "Challenging", "Expedition"]
+        },
+        "dateHiked": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "achievementStatus": {
+          "type": "string",
+          "enum": ["Summited", "Completed", "Attempted", "Planned"]
+        },
+        "experienceSummary": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "blogBody": { "type": "array" },
+        "highlights": { "type": "array" },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "photoCaption": { "type": "string", "maxLength": 300 },
+        "socialMemoriesUrl": { "type": "string", "maxLength": 400 },
+        "socialMemoriesLabel": { "type": "string", "maxLength": 120 },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["published", "hidden"] },
+        "editorialBadge": { "type": "string", "maxLength": 80 },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slug",
+        "mountainName",
+        "title",
+        "region",
+        "difficulty",
+        "dateHiked",
+        "achievementStatus",
+        "experienceSummary",
+        "blogBody",
+        "highlights",
+        "featured",
+        "status",
+        "sortOrder",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -276,6 +333,10 @@
     "/contactMessages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
       "description": "Visitor enquiries inbox. Public create with strict validation; Admin-only read/update/delete."
+    },
+    "/hiking/{hikeId}": {
+      "schema": { "$ref": "#/entities/HikingEntry" },
+      "description": "Mountain hiking achievements, experience summaries, and climb blogs. Public read when status == 'published', Admin full CRUD."
     }
   }
 }

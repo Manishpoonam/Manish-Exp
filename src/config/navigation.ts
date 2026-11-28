@@ -7,6 +7,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { label: 'Home', path: '/' },
   { label: 'Work', path: '/work' },
   { label: 'Journal', path: '/journal' },
+  { label: 'Hiking', path: '/hiking' },
   { label: 'About', path: '/about' },
   { label: 'Contact', path: '/contact' },
 ];

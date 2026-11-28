@@ -18,6 +18,8 @@ function matchesJournalLane(entry: LiveJournalEntry, filter: JournalLaneFilter):
       return true;
     case 'Personal Life Stories':
       return entry.subtype === 'Personal Life Story' || entry.subtype === 'Life Story';
+    case 'Mountains & Hikes':
+      return entry.subtype === 'Mountain Hike';
     case 'Articles':
       return entry.subtype === 'Article';
     case 'Drawings':
@@ -68,18 +70,18 @@ export function JournalPage() {
   return (
     <MainLayout
       title={`Journal — ${siteSettings.ownerName}`}
-      description="Curated public life stories, articles, drawings, notes and reflections, product updates, and Instagram & YouTube memories by Manish Kumar Kashyap."
+      description="Curated public life stories, mountain hikes and summit logs, articles, drawings, notes and reflections, product updates, and Instagram & YouTube memories by Manish Kumar Kashyap."
     >
       <section className="border-b border-[var(--border)]">
         <div className="mx-auto max-w-[1240px] px-5 py-14 sm:px-8 sm:py-20 lg:px-12">
           <p className="text-xs font-medium text-[var(--ink-muted)]">Life Journal &amp; Publishing</p>
           <h1 className="font-editorial mt-3 max-w-3xl text-4xl font-medium tracking-[-0.03em] text-[var(--ink)] sm:text-5xl">
-            Stories, articles, drawings, and memories along the way.
+            Stories, mountain hikes, drawings, and memories along the way.
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-[var(--ink-secondary)]">
-            A curated public publication—organised across personal life stories, articles,
-            drawings, notes and reflections, product updates, and selected Instagram &amp; YouTube
-            memories. Private daily diaries remain strictly offline.
+            A curated public publication—organised across personal life stories, mountain hikes,
+            articles, drawings, notes and reflections, product updates, and selected Instagram &amp;
+            YouTube memories. Private daily diaries remain strictly offline.
           </p>
 
           <div
@@ -155,12 +157,13 @@ export function JournalPage() {
 
                 {/* Balanced right-hand spread: cover visual OR editorial summary panel */}
                 <div className="lg:col-span-5">
-                  {featuredEntry.imageUrl ? (
+                  {featuredEntry.imageUrl || featuredEntry.defaultImageUrl ? (
                     <EditorialVisual
                       variant="editorial-frame"
+                      tone={featuredEntry.visual?.tone || 'sage'}
                       title={featuredEntry.title}
                       caption={featuredEntry.visual?.caption}
-                      imageUrl={featuredEntry.imageUrl}
+                      imageUrl={featuredEntry.imageUrl || featuredEntry.defaultImageUrl}
                       hideTitle
                       className="min-h-[240px] max-h-[340px]"
                     />

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, PenSquare, Plus, Upload } from 'lucide-react';
+import { ArrowUpRight, Mountain, PenSquare, Plus, Upload } from 'lucide-react';
 import type {
   LiveExternalMedia,
   LiveJournalEntry,
@@ -10,6 +10,7 @@ import type { JournalEntrySubtype, JournalFormatGroup } from '../../content/jour
 import {
   createEmptyExternalMedia,
   createEmptyJournalEntry,
+  createEmptyMountainHikeEntry,
   INPUT_CLASS,
   LABEL_CLASS,
 } from './adminTypes';
@@ -36,6 +37,7 @@ const FORMAT_GROUPS: JournalFormatGroup[] = [
 
 const SUBTYPES: JournalEntrySubtype[] = [
   'Personal Life Story',
+  'Mountain Hike',
   'Article',
   'Drawing',
   'Photography',
@@ -138,22 +140,32 @@ export function JournalMediaTab({
               Curated Life Journal
             </p>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--ink)]">
-              Stories, Articles, Drawings &amp; Updates
+              Stories, Mountain Hikes, Drawings &amp; Updates
             </h2>
             <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-              Public editorial entries only. Personal private diaries remain strictly outside this
-              public database.
+              Public editorial entries and mountain hike logs. Personal private diaries remain
+              strictly outside this public database.
             </p>
           </div>
           {!editingEntry && (
-            <button
-              type="button"
-              onClick={() => setEditingEntry(createEmptyJournalEntry())}
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
-            >
-              <Plus className="h-4 w-4" />
-              New Journal Entry
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingEntry(createEmptyMountainHikeEntry())}
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+              >
+                <Mountain className="h-4 w-4 text-[var(--accent)]" />
+                Log Mountain Hike
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingEntry(createEmptyJournalEntry())}
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+              >
+                <Plus className="h-4 w-4" />
+                New Journal Entry
+              </button>
+            </div>
           )}
         </div>
 
@@ -358,11 +370,15 @@ export function JournalMediaTab({
               </div>
             </div>
 
-            {/* Cover / Artwork Visual */}
+            {/* Cover / Summit Photo Visual */}
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label className={LABEL_CLASS}>Image / Drawing URL (or Upload)</label>
+                  <label className={LABEL_CLASS}>
+                    {editingEntry.subtype === 'Mountain Hike'
+                      ? 'Mountain / Summit Photo URL (or Upload)'
+                      : 'Image / Drawing URL (or Upload)'}
+                  </label>
                   <div className="mt-1.5 flex gap-2">
                     <input
                       type="text"
@@ -413,7 +429,7 @@ export function JournalMediaTab({
                   </select>
                 </div>
                 <div className="sm:col-span-3">
-                  <label className={LABEL_CLASS}>Visual Caption</label>
+                  <label className={LABEL_CLASS}>Photo / Visual Caption</label>
                   <input
                     type="text"
                     value={editingEntry.visual?.caption || ''}
@@ -431,6 +447,102 @@ export function JournalMediaTab({
                         },
                       })
                     }
+                    placeholder="e.g. Early morning ridge view near the summit"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                {editingEntry.imageUrl && (
+                  <div className="sm:col-span-3">
+                    <img
+                      src={editingEntry.imageUrl}
+                      alt={editingEntry.title || 'Uploaded preview'}
+                      className="h-36 w-full max-w-xs rounded-lg border border-[var(--border)] object-cover"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Mountain Hike Details & Social Media Memories Link */}
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-4">
+              <div>
+                <p className="text-xs font-semibold text-[var(--ink)]">
+                  {editingEntry.subtype === 'Mountain Hike'
+                    ? 'Mountain Details & Social Media Memories'
+                    : 'Optional Social Media Memories Link (Instagram / YouTube / Album)'}
+                </p>
+                <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                  {editingEntry.subtype === 'Mountain Hike'
+                    ? 'Record mountain details and link an Instagram reel, photo post, or YouTube trek vlog so readers can see more memories.'
+                    : 'Link a related Instagram post, reel, or YouTube video so visitors can explore more memories.'}
+                </p>
+              </div>
+
+              {editingEntry.subtype === 'Mountain Hike' && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className={LABEL_CLASS}>Mountain / Location</label>
+                    <input
+                      type="text"
+                      value={editingEntry.hikeLocation || ''}
+                      onChange={(e) =>
+                        setEditingEntry({ ...editingEntry, hikeLocation: e.target.value })
+                      }
+                      placeholder="e.g. Triund Ridge, Himachal Pradesh"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Summit Elevation / Altitude</label>
+                    <input
+                      type="text"
+                      value={editingEntry.hikeElevation || ''}
+                      onChange={(e) =>
+                        setEditingEntry({ ...editingEntry, hikeElevation: e.target.value })
+                      }
+                      placeholder="e.g. 2,850 m / 9,350 ft"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Trail Difficulty / Distance</label>
+                    <input
+                      type="text"
+                      value={editingEntry.hikeDifficulty || ''}
+                      onChange={(e) =>
+                        setEditingEntry({ ...editingEntry, hikeDifficulty: e.target.value })
+                      }
+                      placeholder="e.g. Moderate · 9 km · 4 hrs"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label className={LABEL_CLASS}>
+                    Social Media Memories URL (Instagram / YouTube / Photo Album)
+                  </label>
+                  <input
+                    type="url"
+                    value={editingEntry.socialMemoriesUrl || ''}
+                    onChange={(e) =>
+                      setEditingEntry({ ...editingEntry, socialMemoriesUrl: e.target.value })
+                    }
+                    placeholder="https://www.instagram.com/p/... or https://www.youtube.com/watch?v=..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Link Title / Label</label>
+                  <input
+                    type="text"
+                    value={editingEntry.socialMemoriesLabel || ''}
+                    onChange={(e) =>
+                      setEditingEntry({ ...editingEntry, socialMemoriesLabel: e.target.value })
+                    }
+                    placeholder="e.g. See more memories on Instagram"
                     className={INPUT_CLASS}
                   />
                 </div>

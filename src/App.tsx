@@ -11,6 +11,8 @@ import { WorkPage } from './pages/WorkPage';
 import { WorkDetailPage } from './pages/WorkDetailPage';
 import { JournalPage } from './pages/JournalPage';
 import { JournalDetailPage } from './pages/JournalDetailPage';
+import { HikingPage } from './pages/HikingPage';
+import { HikingDetailPage } from './pages/HikingDetailPage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { SITE_CONFIG } from './config/site';
@@ -81,6 +83,8 @@ export default function App() {
                   <Route path="/work/:slug" element={<WorkDetailPage />} />
                   <Route path="/journal" element={<JournalPage />} />
                   <Route path="/journal/:slug" element={<JournalDetailPage />} />
+                  <Route path="/hiking" element={<HikingPage />} />
+                  <Route path="/hiking/:slug" element={<HikingDetailPage />} />
                   <Route path="/about" element={<AboutPage />} />
                   <Route path="/contact" element={<ContactPage />} />
                   <Route

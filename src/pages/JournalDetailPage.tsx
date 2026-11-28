@@ -1,11 +1,20 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Maximize2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Compass,
+  ExternalLink,
+  MapPin,
+  Maximize2,
+  Mountain,
+} from 'lucide-react';
 import { motion, useReducedMotion, useScroll } from 'motion/react';
 import { MainLayout } from '../layouts/MainLayout';
 import { EditorialVisual } from '../components/EditorialVisual';
 import { LightboxModal } from '../components/LightboxModal';
 import { useSiteData } from '../context/SiteDataContext';
+import { isSafeExternalHttpUrl } from '../lib/mediaUtils';
 
 export function JournalDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -52,6 +61,28 @@ export function JournalDetailPage() {
   const relatedProject = entry.relatedProjectSlug
     ? projects.find((p) => p.slug === entry.relatedProjectSlug && p.visibilityStatus !== 'hidden')
     : undefined;
+
+  const coverImage = entry.imageUrl || entry.defaultImageUrl;
+  const hasSocialMemories = isSafeExternalHttpUrl(entry.socialMemoriesUrl);
+  const hikeSpecs = [
+    entry.hikeLocation?.trim()
+      ? { label: 'Mountain / Location', value: entry.hikeLocation.trim(), icon: MapPin }
+      : null,
+    entry.hikeElevation?.trim()
+      ? { label: 'Elevation', value: entry.hikeElevation.trim(), icon: Mountain }
+      : null,
+    entry.hikeDifficulty?.trim()
+      ? { label: 'Trail & Grade', value: entry.hikeDifficulty.trim(), icon: Compass }
+      : null,
+  ].filter(Boolean) as Array<{
+    label: string;
+    value: string;
+    icon: typeof MapPin;
+  }>;
+
+  const canInspectPhoto =
+    entry.formatGroup === 'Creative Work' ||
+    (entry.subtype === 'Mountain Hike' && Boolean(coverImage));
 
   const structuredData = {
     '@type': 'BlogPosting',
@@ -105,22 +136,41 @@ export function JournalDetailPage() {
           <p className="mt-5 text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
             {entry.excerpt}
           </p>
+
+          {hikeSpecs.length > 0 && (
+            <dl className="mt-7 grid grid-cols-1 gap-4 border-t border-[var(--border)] pt-6 sm:grid-cols-3">
+              {hikeSpecs.map((spec) => {
+                const Icon = spec.icon;
+                return (
+                  <div key={spec.label}>
+                    <dt className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)]">
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{spec.label}</span>
+                    </dt>
+                    <dd className="mt-1 font-mono text-sm font-medium tabular-nums text-[var(--ink)]">
+                      {spec.value}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
         </header>
 
-        {(entry.visual || entry.imageUrl) && (
+        {(entry.visual || coverImage) && (
           <div className="mt-9">
             <EditorialVisual
               variant={entry.visual?.kind === 'sketch-study' ? 'sketch-study' : 'editorial-frame'}
-              tone={entry.visual?.tone || 'sage'}
+              tone={entry.visual?.tone || (entry.subtype === 'Mountain Hike' ? 'forest' : 'sage')}
               title={entry.title}
               caption={entry.visual?.caption}
               badgeLabel={entry.subtype}
-              imageUrl={entry.imageUrl}
+              imageUrl={coverImage}
               hideTitle
               priority
               className="min-h-[260px]"
             />
-            {entry.formatGroup === 'Creative Work' && (
+            {canInspectPhoto && (
               <div className="mt-3 flex justify-end">
                 <button
                   type="button"
@@ -128,7 +178,11 @@ export function JournalDetailPage() {
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface-subtle)]"
                 >
                   <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Open Fullscreen View</span>
+                  <span>
+                    {entry.subtype === 'Mountain Hike'
+                      ? 'Open Fullscreen Photo'
+                      : 'Open Fullscreen View'}
+                  </span>
                 </button>
               </div>
             )}
@@ -147,6 +201,34 @@ export function JournalDetailPage() {
               <span className="font-medium text-[var(--ink)]">Topics:</span>{' '}
               {entry.tags.join(' · ')}
             </p>
+          )}
+
+          {hasSocialMemories && (
+            <div className="mt-7 flex flex-col justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:flex-row sm:items-center">
+              <div>
+                <p className="text-xs font-medium text-[var(--ink-muted)]">
+                  {entry.subtype === 'Mountain Hike'
+                    ? 'More Memories from This Climb'
+                    : 'More Memories on Social Media'}
+                </p>
+                <p className="font-editorial mt-1.5 text-xl font-medium tracking-tight text-[var(--ink)]">
+                  {entry.socialMemoriesLabel?.trim() ||
+                    'Explore more photos, reels & moments from this journey'}
+                </p>
+                <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                  Opens the external post, reel, or video gallery in a new tab.
+                </p>
+              </div>
+              <a
+                href={entry.socialMemoriesUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[var(--accent-hover)] whitespace-nowrap"
+              >
+                <span>Open Memories</span>
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              </a>
+            </div>
           )}
 
           {relatedProject && (

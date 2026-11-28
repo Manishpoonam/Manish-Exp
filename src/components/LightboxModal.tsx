@@ -58,11 +58,13 @@ export function LightboxModal({ entry, onClose }: LightboxModalProps) {
 
         <div className="mt-6">
           <EditorialVisual
-            variant="sketch-study"
+            variant={entry.visual?.kind === 'sketch-study' ? 'sketch-study' : 'editorial-frame'}
+            tone={entry.visual?.tone || (entry.subtype === 'Mountain Hike' ? 'forest' : 'ivory')}
             title={entry.title}
             caption={entry.visual?.caption}
             badgeLabel={entry.readTimeOrMedium}
-            imageUrl={entry.imageUrl}
+            imageUrl={entry.imageUrl || entry.defaultImageUrl}
+            hideTitle
             className="min-h-[320px] max-h-[520px]"
           />
         </div>

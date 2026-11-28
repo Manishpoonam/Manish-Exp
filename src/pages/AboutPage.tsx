@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { EditorialVisual } from '../components/EditorialVisual';
 import { Timeline } from '../components/Timeline';
 import { Reveal } from '../components/Reveal';
 import { ResumeActionLabel, useResume } from '../components/ResumeContext';
 import { useSiteData } from '../context/SiteDataContext';
+import { MOUNTAIN_TRAIL_PHOTO } from '../content/mountains';
+import { isSafeHttpOrRelativeUrl } from '../lib/mediaUtils';
 
 function isPlaceholderBracketedText(text: string): boolean {
   const trimmed = (text || '').trim();
@@ -14,9 +16,15 @@ function isPlaceholderBracketedText(text: string): boolean {
 
 export function AboutPage() {
   const { triggerResumeAction } = useResume();
-  const { siteSettings, milestones } = useSiteData();
+  const { siteSettings, milestones, journalEntries } = useSiteData();
 
   const publicMilestones = milestones.filter((m) => m.visibility !== 'hidden');
+  const mountainEntry = journalEntries.find(
+    (entry) => entry.slug === 'mountains-and-trail-memories' && entry.visibilityStatus !== 'hidden'
+  );
+  const mountainPhoto = mountainEntry?.imageUrl || MOUNTAIN_TRAIL_PHOTO;
+  const hasInstagramLink = isSafeHttpOrRelativeUrl(siteSettings.instagramUrl);
+  const hasYoutubeLink = isSafeHttpOrRelativeUrl(siteSettings.youtubeUrl);
   const hasConfirmedEducation =
     Boolean(siteSettings.educationTitle.trim()) &&
     !isPlaceholderBracketedText(siteSettings.educationTitle);
@@ -135,14 +143,88 @@ export function AboutPage() {
         </div>
       </section>
 
-      {/* Education & Experience */}
+      {/* Beyond the Desk — Mountains & Hiking */}
       <section className="border-b border-[var(--border)]">
+        <div className="mx-auto max-w-[1240px] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
+          <Reveal>
+            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+              <div className="lg:col-span-7">
+                <EditorialVisual
+                  variant="editorial-frame"
+                  title="Mountain hiking trail"
+                  caption={
+                    mountainEntry?.visual?.caption ||
+                    'Quiet mountain ridge trail — where I step away from screens to reset perspective.'
+                  }
+                  imageUrl={mountainPhoto}
+                  hideTitle
+                  className="min-h-[260px] sm:min-h-[340px] max-h-[420px]"
+                />
+              </div>
+
+              <div className="lg:col-span-5">
+                <p className="text-xs font-medium text-[var(--ink-muted)] tabular-nums">
+                  03 · Beyond the Desk
+                </p>
+                <h2 className="font-editorial mt-2 text-2xl font-medium tracking-tight text-[var(--ink)] sm:text-3xl">
+                  Mountains, trails &amp; outdoor memories.
+                </h2>
+                <p className="mt-4 text-[15px] leading-[1.75] text-[var(--ink-secondary)]">
+                  Hiking in the mountains is where I slow down, think clearly, and reconnect with
+                  the real world beyond screens. I keep a small curated trail note here, while more
+                  candid climb photos and short videos live on my social channels.
+                </p>
+
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <Link
+                    to="/hiking"
+                    className="group inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)] whitespace-nowrap"
+                  >
+                    <span>Explore Hiking Log</span>
+                    <ArrowRight
+                      className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </Link>
+
+                  {hasInstagramLink && (
+                    <a
+                      href={siteSettings.instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] whitespace-nowrap"
+                    >
+                      <span>More Memories on Instagram</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+
+                  {hasYoutubeLink && (
+                    <a
+                      href={siteSettings.youtubeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink)] whitespace-nowrap"
+                    >
+                      <span>Watch on YouTube</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* Education & Experience */}
+      <section className="border-b border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto max-w-[1240px] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
           <Reveal>
             <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
               <div className="md:col-span-4">
                 <p className="text-xs font-medium text-[var(--ink-muted)] tabular-nums">
-                  03 · Background
+                  04 · Background
                 </p>
                 <h2 className="font-editorial mt-2 text-2xl font-medium tracking-tight text-[var(--ink)] sm:text-3xl">
                   {hasConfirmedEducation ? 'Education & Experience' : 'Professional Focus'}
@@ -184,13 +266,13 @@ export function AboutPage() {
       {/* Vertical Timeline */}
       <section
         id="timeline"
-        className="scroll-mt-20 border-b border-[var(--border)] bg-[var(--surface)]"
+        className="scroll-mt-20 border-b border-[var(--border)]"
       >
         <div className="mx-auto max-w-[1240px] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <p className="text-xs font-medium text-[var(--ink-muted)] tabular-nums">
-                04 · Journey Timeline
+                05 · Journey Timeline
               </p>
               <h2 className="font-editorial mt-2 text-3xl font-medium tracking-tight text-[var(--ink)]">
                 Selected milestones &amp; chapters.
@@ -208,13 +290,13 @@ export function AboutPage() {
       </section>
 
       {/* Approach & Currently Exploring */}
-      <section>
+      <section className="bg-[var(--surface)]">
         <div className="mx-auto max-w-[1240px] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
           <Reveal>
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
               <div className="lg:col-span-6">
                 <p className="text-xs font-medium text-[var(--ink-muted)] tabular-nums">
-                  05 · Philosophy
+                  06 · Philosophy
                 </p>
                 <h2 className="font-editorial mt-2 text-2xl font-medium tracking-tight text-[var(--ink)] sm:text-3xl">
                   {siteSettings.aboutApproachTitle}

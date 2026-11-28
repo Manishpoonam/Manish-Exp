@@ -1,3 +1,5 @@
+import mountainTrailImg from '../assets/images/mountain_hike_trail_1795887832975.jpg';
+
 export type JournalFormatGroup =
   | 'Stories & Writing'
   | 'Creative Work'
@@ -5,6 +7,7 @@ export type JournalFormatGroup =
 
 export type JournalEntrySubtype =
   | 'Personal Life Story'
+  | 'Mountain Hike'
   | 'Article'
   | 'Life Story'
   | 'Drawing'
@@ -17,6 +20,7 @@ export type JournalEntrySubtype =
 export type JournalLaneFilter =
   | 'All'
   | 'Personal Life Stories'
+  | 'Mountains & Hikes'
   | 'Articles'
   | 'Drawings'
   | 'Notes & Reflections'
@@ -37,6 +41,13 @@ export interface JournalEntry {
   featuredOnHome: boolean;
   status: 'published' | 'draft';
   relatedProjectSlug?: string;
+  imageUrl?: string;
+  defaultImageUrl?: string;
+  hikeLocation?: string;
+  hikeElevation?: string;
+  hikeDifficulty?: string;
+  socialMemoriesUrl?: string;
+  socialMemoriesLabel?: string;
   visual?: {
     kind: 'editorial-frame' | 'sketch-study';
     caption: string;
@@ -66,6 +77,7 @@ export interface ExternalMediaHighlight {
 export const JOURNAL_FILTERS: JournalLaneFilter[] = [
   'All',
   'Personal Life Stories',
+  'Mountains & Hikes',
   'Articles',
   'Drawings',
   'Notes & Reflections',
@@ -99,6 +111,38 @@ export const JOURNAL_ENTRIES: JournalEntry[] = [
       caption: 'Typography and spatial rhythm notes for The Manish Experience V1.',
       isPlaceholder: false,
       tone: 'sage',
+    },
+  },
+  {
+    slug: 'mountain-trails-and-summit-log',
+    title: 'Mountain Trails & Summit Log — Ready for the First Recorded Climb',
+    formatGroup: 'Stories & Writing',
+    subtype: 'Mountain Hike',
+    date: 'Draft · Ready for First Climb',
+    readTimeOrMedium: 'Mountain Log · Blog Template',
+    excerpt:
+      'A living mountain journal dedicated to documenting new hikes and summits—complete with trail details, elevation, personal reflections, photography, and links to social media memories.',
+    body: [
+      'Hiking in the mountains has become one of the best ways to step away from screens, test endurance, and reset perspective. This dedicated lane inside the Life Journal is built to preserve every new trail and summit as a full blog-style story.',
+      'Whenever a new mountain is climbed, a new Mountain Hike entry can be published directly from the Admin Panel—capturing the mountain location, summit elevation, trail difficulty or distance, a personal photograph from the climb, and the full story of the experience.',
+      'Each mountain log also supports a direct link to Instagram reels, photo carousels, or YouTube trek vlogs so readers can explore more photos and video memories from the climb.',
+    ],
+    tags: ['Mountains', 'Hiking', 'Trail Log'],
+    featured: false,
+    featuredOnHome: true,
+    status: 'draft',
+    defaultImageUrl: mountainTrailImg,
+    hikeLocation: 'Trailhead & Region (update in Admin)',
+    hikeElevation: 'Summit altitude (e.g. 2,850 m)',
+    hikeDifficulty: 'Grade & distance (e.g. Moderate · 9 km)',
+    socialMemoriesUrl: '',
+    socialMemoriesLabel: 'See more hike memories on Instagram',
+    visual: {
+      kind: 'editorial-frame',
+      caption:
+        'Editorial trail preview — replace with your own summit photograph from the Admin Panel whenever you log a climb.',
+      isPlaceholder: true,
+      tone: 'forest',
     },
   },
   {

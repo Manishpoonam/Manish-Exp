@@ -5,11 +5,13 @@ import {
   Inbox,
   LayoutDashboard,
   Milestone as MilestoneIcon,
+  Mountain,
   PenSquare,
   Share2,
 } from 'lucide-react';
 import type {
   LiveExternalMedia,
+  LiveHikingEntry,
   LiveJournalEntry,
   LiveMilestone,
   LiveProject,
@@ -21,6 +23,7 @@ export type AdminTab =
   | 'home'
   | 'projects'
   | 'journal'
+  | 'hiking'
   | 'about'
   | 'social';
 
@@ -34,6 +37,7 @@ export const NAV_TABS: Array<{
   { id: 'home', label: 'Home & Hero', icon: HomeIcon },
   { id: 'projects', label: 'Work & Projects', icon: Briefcase },
   { id: 'journal', label: 'Journal & Media', icon: PenSquare },
+  { id: 'hiking', label: 'Hiking', icon: Mountain },
   { id: 'about', label: 'About & Timeline', icon: MilestoneIcon },
   { id: 'social', label: 'Social & Footer', icon: Share2 },
 ];
@@ -61,8 +65,15 @@ export const FRONTEND_COVERAGE: Array<{
     route: '/journal',
     pageTitle: 'Life Journal & Memories',
     sections:
-      'Personal Life Stories, Articles, Drawings, Notes & Reflections, Product Updates, Instagram & YouTube Memories',
+      'Personal Life Stories, Mountains & Hikes, Articles, Drawings, Notes & Reflections, Product Updates, Instagram & YouTube Memories',
     tab: 'journal',
+  },
+  {
+    route: '/hiking',
+    pageTitle: 'Hiking & Mountain Log',
+    sections:
+      'Mountain achievements, elevation & trail specs, experience summaries, climb blog stories, summit photos & social memories links',
+    tab: 'hiking',
   },
   {
     route: '/about',
@@ -141,11 +152,53 @@ export function createEmptyJournalEntry(): LiveJournalEntry {
     visibilityStatus: 'hidden',
     relatedProjectSlug: '',
     imageUrl: '',
+    hikeLocation: '',
+    hikeElevation: '',
+    hikeDifficulty: '',
+    socialMemoriesUrl: '',
+    socialMemoriesLabel: '',
     visual: {
       kind: 'editorial-frame',
       caption: '',
       isPlaceholder: true,
       tone: 'sage',
+    },
+  };
+}
+
+export function createEmptyMountainHikeEntry(): LiveJournalEntry {
+  const now = new Date();
+  const formattedDate = now.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  return {
+    slug: `mountain-hike-${Date.now().toString().slice(-6)}`,
+    title: '',
+    formatGroup: 'Stories & Writing',
+    subtype: 'Mountain Hike',
+    date: formattedDate,
+    readTimeOrMedium: '4 min read · Mountain Log',
+    excerpt: '',
+    body: [''],
+    tags: ['Mountains', 'Hiking'],
+    featured: false,
+    featuredOnHome: true,
+    status: 'published',
+    visibilityStatus: 'published',
+    relatedProjectSlug: '',
+    imageUrl: '',
+    hikeLocation: '',
+    hikeElevation: '',
+    hikeDifficulty: '',
+    socialMemoriesUrl: '',
+    socialMemoriesLabel: 'See more memories on Instagram',
+    visual: {
+      kind: 'editorial-frame',
+      caption: '',
+      isPlaceholder: true,
+      tone: 'forest',
     },
   };
 }
@@ -177,5 +230,37 @@ export function createEmptyExternalMedia(): LiveExternalMedia {
     youtubeEmbedId: '',
     isPlaceholder: false,
     visibility: 'public',
+  };
+}
+
+export function createEmptyHikingEntry(): LiveHikingEntry {
+  const now = new Date();
+  const formattedDate = now.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  return {
+    slug: `hike-${Date.now().toString().slice(-6)}`,
+    mountainName: '',
+    title: '',
+    region: '',
+    elevation: '',
+    distance: '',
+    duration: '',
+    difficulty: 'Moderate',
+    dateHiked: formattedDate,
+    achievementStatus: 'Summited',
+    experienceSummary: '',
+    blogBody: [''],
+    highlights: [''],
+    imageUrl: '',
+    photoCaption: '',
+    socialMemoriesUrl: '',
+    socialMemoriesLabel: 'See more memories on Instagram',
+    featured: false,
+    visibilityStatus: 'published',
+    editorialBadge: 'published',
+    sortOrder: 20,
   };
 }

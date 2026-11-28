@@ -4,8 +4,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
-import { PROJECTS } from './src/content/projects';
-import { JOURNAL_ENTRIES } from './src/content/journal';
+
+const DEFAULT_PROJECT_SLUGS = [
+  'the-manish-experience-v1',
+  'ecoware-venture-study',
+  'community-social-impact-initiative',
+];
+
+const DEFAULT_JOURNAL_SLUGS = [
+  'designing-a-quiet-digital-home',
+  'mountain-trails-and-summit-log',
+  'botanical-architectural-sketch-study',
+  'v1-platform-launch-note',
+  'field-notes-and-quiet-moments',
+  'behind-the-scenes-journal-curation',
+];
+
+const DEFAULT_HIKING_SLUGS = ['mountain-summit-log-template'];
 
 dotenv.config();
 
@@ -179,10 +194,11 @@ let sitemapSlugCache: {
   expiresAt: number;
   projectSlugs: string[];
   journalSlugs: string[];
+  hikingSlugs: string[];
 } | null = null;
 
 async function fetchPublishedSlugsFromFirestore(
-  collectionName: 'projects' | 'journal'
+  collectionName: 'projects' | 'journal' | 'hiking'
 ): Promise<string[] | null> {
   if (!firebaseConfig.projectId || !firebaseConfig.firestoreDatabaseId || !firebaseApiKey) {
     return null;
@@ -231,31 +247,40 @@ async function fetchPublishedSlugsFromFirestore(
   }
 }
 
-async function getSitemapSlugs(): Promise<{ projectSlugs: string[]; journalSlugs: string[] }> {
+async function getSitemapSlugs(): Promise<{
+  projectSlugs: string[];
+  journalSlugs: string[];
+  hikingSlugs: string[];
+}> {
   const now = Date.now();
   if (sitemapSlugCache && sitemapSlugCache.expiresAt > now) {
     return {
       projectSlugs: sitemapSlugCache.projectSlugs,
       journalSlugs: sitemapSlugCache.journalSlugs,
+      hikingSlugs: sitemapSlugCache.hikingSlugs,
     };
   }
 
-  const [fsProjects, fsJournal] = await Promise.all([
+  const [fsProjects, fsJournal, fsHiking] = await Promise.all([
     fetchPublishedSlugsFromFirestore('projects'),
     fetchPublishedSlugsFromFirestore('journal'),
+    fetchPublishedSlugsFromFirestore('hiking'),
   ]);
 
   const projectSlugs =
-    fsProjects && fsProjects.length > 0 ? fsProjects : PROJECTS.map((p) => p.slug);
+    fsProjects && fsProjects.length > 0 ? fsProjects : DEFAULT_PROJECT_SLUGS;
   const journalSlugs =
-    fsJournal && fsJournal.length > 0 ? fsJournal : JOURNAL_ENTRIES.map((j) => j.slug);
+    fsJournal && fsJournal.length > 0 ? fsJournal : DEFAULT_JOURNAL_SLUGS;
+  const hikingSlugs =
+    fsHiking && fsHiking.length > 0 ? fsHiking : DEFAULT_HIKING_SLUGS;
 
   sitemapSlugCache = {
     expiresAt: now + 5 * 60 * 1000,
     projectSlugs,
     journalSlugs,
+    hikingSlugs,
   };
-  return { projectSlugs, journalSlugs };
+  return { projectSlugs, journalSlugs, hikingSlugs };
 }
 
 async function createServer() {
@@ -303,12 +328,13 @@ async function createServer() {
     const host = req.get('host') || `localhost:${PORT}`;
     const baseUrl = configuredAppUrl || `${proto}://${host}`;
 
-    const { projectSlugs, journalSlugs } = await getSitemapSlugs();
+    const { projectSlugs, journalSlugs, hikingSlugs } = await getSitemapSlugs();
 
     const urls: Array<{ loc: string; priority: string }> = [
       { loc: `${baseUrl}/`, priority: '1.0' },
       { loc: `${baseUrl}/work`, priority: '0.9' },
       { loc: `${baseUrl}/journal`, priority: '0.9' },
+      { loc: `${baseUrl}/hiking`, priority: '0.9' },
       { loc: `${baseUrl}/about`, priority: '0.8' },
       { loc: `${baseUrl}/contact`, priority: '0.8' },
       ...projectSlugs.map((slug) => ({
@@ -317,6 +343,10 @@ async function createServer() {
       })),
       ...journalSlugs.map((slug) => ({
         loc: `${baseUrl}/journal/${encodeURIComponent(slug)}`,
+        priority: '0.7',
+      })),
+      ...hikingSlugs.map((slug) => ({
+        loc: `${baseUrl}/hiking/${encodeURIComponent(slug)}`,
         priority: '0.7',
       })),
     ];

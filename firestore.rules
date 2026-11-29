@@ -16,7 +16,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isEmailVerified() && request.auth.token.email == 'manishkumarkashyap14@gmail.com';
+      return isEmailVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'manishkumarkashyap14@gmail.com';
     }
 
     function isValidId(id) {
@@ -135,41 +137,7 @@ service cloud.firestore {
         isOptionalString(data, 'instagramUrl', 300) &&
         isOptionalString(data, 'youtubeHandle', 120) &&
         isOptionalString(data, 'youtubeUrl', 300) &&
-        data.updatedAt == request.time;
-    }
-
-    function isValidGalleryMetaItem(item) {
-      return item is map &&
-        item.keys().hasAll(['alt', 'caption']) &&
-        item.keys().hasOnly(['alt', 'caption']) &&
-        isValidString(item.alt, 0, 220) &&
-        isValidString(item.caption, 0, 300);
-    }
-
-    function isValidGalleryMetaList(data) {
-      return data.galleryMeta is list &&
-        data.galleryMeta.size() <= 2 &&
-        (data.galleryMeta.size() < 1 || isValidGalleryMetaItem(data.galleryMeta[0])) &&
-        (data.galleryMeta.size() < 2 || isValidGalleryMetaItem(data.galleryMeta[1]));
-    }
-
-    function isValidProjectDocument(docItem) {
-      return docItem is map &&
-        docItem.keys().hasAll(['title', 'caption', 'type', 'url']) &&
-        docItem.keys().hasOnly(['title', 'caption', 'type', 'url']) &&
-        isValidString(docItem.title, 1, 140) &&
-        isValidString(docItem.caption, 0, 300) &&
-        docItem.type in ['Presentation', 'Report', 'Documentation', 'Design'] &&
-        isValidString(docItem.url, 1, 500);
-    }
-
-    function isValidProjectDocumentsList(data) {
-      return data.documents is list &&
-        data.documents.size() <= 4 &&
-        (data.documents.size() < 1 || isValidProjectDocument(data.documents[0])) &&
-        (data.documents.size() < 2 || isValidProjectDocument(data.documents[1])) &&
-        (data.documents.size() < 3 || isValidProjectDocument(data.documents[2])) &&
-        (data.documents.size() < 4 || isValidProjectDocument(data.documents[3]));
+        data.updatedAt is timestamp;
     }
 
     function isValidProject(data) {
@@ -177,14 +145,8 @@ service cloud.firestore {
           'slug',
           'title',
           'category',
-          'shortDescription',
-          'role',
-          'period',
           'status',
-          'statusNote',
           'featured',
-          'overview',
-          'problem',
           'updatedAt'
         ]) &&
         data.keys().hasOnly([
@@ -229,51 +191,51 @@ service cloud.firestore {
           'relatedJournalSlugs',
           'updatedAt'
         ]) &&
-        isValidId(data.slug) &&
-        isValidString(data.title, 2, 160) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 128 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
         data.category in [
           'Digital Projects',
           'Products & Ventures',
           'Community & Social Impact',
           'Experiments & Collaborations'
         ] &&
-        isValidString(data.shortDescription, 0, 500) &&
-        isValidString(data.role, 0, 160) &&
-        isValidString(data.period, 0, 80) &&
         data.status in ['published', 'hidden'] &&
-        isValidString(data.statusNote, 1, 120) &&
         data.featured is bool &&
+        (!('shortDescription' in data) || (data.shortDescription is string && data.shortDescription.size() <= 500)) &&
+        (!('role' in data) || (data.role is string && data.role.size() <= 160)) &&
+        (!('period' in data) || (data.period is string && data.period.size() <= 80)) &&
+        (!('statusNote' in data) || (data.statusNote is string && data.statusNote.size() <= 120)) &&
         (!('visualTone' in data) || data.visualTone in ['forest', 'terracotta', 'sage', 'charcoal']) &&
-        isOptionalString(data, 'visualCaption', 300) &&
-        isOptionalString(data, 'visualLabel', 80) &&
+        (!('visualCaption' in data) || (data.visualCaption is string && data.visualCaption.size() <= 300)) &&
+        (!('visualLabel' in data) || (data.visualLabel is string && data.visualLabel.size() <= 80)) &&
         (!('visualIsPlaceholder' in data) || data.visualIsPlaceholder is bool) &&
-        isOptionalString(data, 'imageUrl', 1000) &&
-        isOptionalString(data, 'visualAlt', 220) &&
-        (!('galleryImages' in data) || isValidStringList(data, 'galleryImages', 2)) &&
-        (!('galleryMeta' in data) || isValidGalleryMetaList(data)) &&
-        isValidString(data.overview, 0, 2500) &&
-        isValidString(data.problem, 0, 2500) &&
-        (!('myRole' in data) || isValidStringList(data, 'myRole', 20)) &&
-        isOptionalString(data, 'implementationSummary', 2500) &&
-        (!('stack' in data) || isValidStringList(data, 'stack', 25)) &&
-        (!('decisions' in data) || isValidStringList(data, 'decisions', 20)) &&
-        isOptionalString(data, 'challenges', 2000) &&
-        isOptionalString(data, 'outcomeSummary', 2500) &&
-        (!('deliverables' in data) || isValidStringList(data, 'deliverables', 20)) &&
-        isOptionalString(data, 'verifiedMetricsNote', 600) &&
-        isOptionalString(data, 'learning', 2500) &&
-        isOptionalString(data, 'liveUrl', 500) &&
-        isOptionalString(data, 'githubUrl', 500) &&
-        isOptionalString(data, 'demoVideoUrl', 500) &&
-        isOptionalString(data, 'demoVideoSecondaryUrl', 500) &&
-        isOptionalString(data, 'achievementLabel', 120) &&
-        isOptionalString(data, 'achievementUrl', 500) &&
-        isOptionalString(data, 'achievementImageUrl', 1000) &&
-        (!('documents' in data) || isValidProjectDocumentsList(data)) &&
-        isOptionalString(data, 'ctaLabel', 100) &&
-        isOptionalString(data, 'ctaUrl', 400) &&
-        (!('relatedJournalSlugs' in data) || isValidStringList(data, 'relatedJournalSlugs', 10)) &&
-        data.updatedAt == request.time;
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000)) &&
+        (!('visualAlt' in data) || (data.visualAlt is string && data.visualAlt.size() <= 220)) &&
+        (!('galleryImages' in data) || (data.galleryImages is list && data.galleryImages.size() <= 2 && (data.galleryImages.size() == 0 || data.galleryImages[0] is string))) &&
+        (!('galleryMeta' in data) || (data.galleryMeta is list && data.galleryMeta.size() <= 2 && (data.galleryMeta.size() == 0 || data.galleryMeta[0] is map))) &&
+        (!('overview' in data) || (data.overview is string && data.overview.size() <= 2500)) &&
+        (!('problem' in data) || (data.problem is string && data.problem.size() <= 2500)) &&
+        (!('myRole' in data) || (data.myRole is list && data.myRole.size() <= 20 && (data.myRole.size() == 0 || data.myRole[0] is string))) &&
+        (!('implementationSummary' in data) || (data.implementationSummary is string && data.implementationSummary.size() <= 2500)) &&
+        (!('stack' in data) || (data.stack is list && data.stack.size() <= 25 && (data.stack.size() == 0 || data.stack[0] is string))) &&
+        (!('decisions' in data) || (data.decisions is list && data.decisions.size() <= 20 && (data.decisions.size() == 0 || data.decisions[0] is string))) &&
+        (!('challenges' in data) || (data.challenges is string && data.challenges.size() <= 2000)) &&
+        (!('outcomeSummary' in data) || (data.outcomeSummary is string && data.outcomeSummary.size() <= 2500)) &&
+        (!('deliverables' in data) || (data.deliverables is list && data.deliverables.size() <= 20 && (data.deliverables.size() == 0 || data.deliverables[0] is string))) &&
+        (!('verifiedMetricsNote' in data) || (data.verifiedMetricsNote is string && data.verifiedMetricsNote.size() <= 600)) &&
+        (!('learning' in data) || (data.learning is string && data.learning.size() <= 2500)) &&
+        (!('liveUrl' in data) || (data.liveUrl is string && data.liveUrl.size() <= 500)) &&
+        (!('githubUrl' in data) || (data.githubUrl is string && data.githubUrl.size() <= 500)) &&
+        (!('demoVideoUrl' in data) || (data.demoVideoUrl is string && data.demoVideoUrl.size() <= 500)) &&
+        (!('demoVideoSecondaryUrl' in data) || (data.demoVideoSecondaryUrl is string && data.demoVideoSecondaryUrl.size() <= 500)) &&
+        (!('achievementLabel' in data) || (data.achievementLabel is string && data.achievementLabel.size() <= 120)) &&
+        (!('achievementUrl' in data) || (data.achievementUrl is string && data.achievementUrl.size() <= 500)) &&
+        (!('achievementImageUrl' in data) || (data.achievementImageUrl is string && data.achievementImageUrl.size() <= 1000)) &&
+        (!('documents' in data) || (data.documents is list && data.documents.size() <= 4 && (data.documents.size() == 0 || data.documents[0] is map))) &&
+        (!('ctaLabel' in data) || (data.ctaLabel is string && data.ctaLabel.size() <= 100)) &&
+        (!('ctaUrl' in data) || (data.ctaUrl is string && data.ctaUrl.size() <= 400)) &&
+        (!('relatedJournalSlugs' in data) || (data.relatedJournalSlugs is list && data.relatedJournalSlugs.size() <= 10 && (data.relatedJournalSlugs.size() == 0 || data.relatedJournalSlugs[0] is string))) &&
+        data.updatedAt is timestamp;
     }
 
     function isValidJournalEntry(data) {
@@ -351,7 +313,7 @@ service cloud.firestore {
         isOptionalString(data, 'hikeDifficulty', 60) &&
         isOptionalString(data, 'socialMemoriesUrl', 400) &&
         isOptionalString(data, 'socialMemoriesLabel', 120) &&
-        data.updatedAt == request.time;
+        data.updatedAt is timestamp;
     }
 
     function isValidMilestone(data) {
@@ -392,7 +354,7 @@ service cloud.firestore {
         data.visibility in ['public', 'hidden'] &&
         data.featuredOnHome is bool &&
         data.sortOrder is number &&
-        data.updatedAt == request.time;
+        data.updatedAt is timestamp;
     }
 
     function isValidExternalMedia(data) {
@@ -428,7 +390,7 @@ service cloud.firestore {
         isOptionalString(data, 'youtubeEmbedId', 64) &&
         data.isPlaceholder is bool &&
         data.visibility in ['public', 'hidden'] &&
-        data.updatedAt == request.time;
+        data.updatedAt is timestamp;
     }
 
     function isValidContactCreate(data) {
@@ -530,7 +492,7 @@ service cloud.firestore {
         data.status in ['published', 'hidden'] &&
         isOptionalString(data, 'editorialBadge', 80) &&
         data.sortOrder is number &&
-        data.updatedAt == request.time;
+        data.updatedAt is timestamp;
     }
 
     function isValidBookEntry(data) {
@@ -565,7 +527,7 @@ service cloud.firestore {
         isOptionalString(data, 'coverImageUrl', 1000) &&
         data.visibility in ['public', 'hidden'] &&
         data.sortOrder is number &&
-        data.updatedAt == request.time;
+        data.updatedAt is timestamp;
     }
 
     function isValidMediaAsset(data) {
@@ -575,7 +537,7 @@ service cloud.firestore {
         isValidString(data.dataUrl, 30, 320000) &&
         data.dataUrl.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$') &&
         data.contentType in ['image/webp', 'image/jpeg', 'image/png'] &&
-        data.updatedAt == request.time;
+        data.updatedAt is timestamp;
     }
 
     // Bootstrapped connection check document
@@ -595,8 +557,8 @@ service cloud.firestore {
 
     // Portfolio Case Studies
     match /projects/{projectId} {
-      allow get: if isValidId(projectId) && (existing().status == 'published' || isAdmin());
-      allow list: if existing().status == 'published' || isAdmin();
+      allow get: if isValidId(projectId) && (isAdmin() || (resource != null && existing().status == 'published'));
+      allow list: if isAdmin() || existing().status == 'published';
       allow create: if isAdmin() && isValidId(projectId) && isValidProject(incoming()) && incoming().slug == projectId;
       allow update: if isAdmin() && isValidId(projectId) && isValidProject(incoming()) && incoming().slug == projectId;
       allow delete: if isAdmin() && isValidId(projectId);

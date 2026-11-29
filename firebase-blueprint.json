@@ -114,14 +114,8 @@
         "slug",
         "title",
         "category",
-        "shortDescription",
-        "role",
-        "period",
         "status",
-        "statusNote",
         "featured",
-        "overview",
-        "problem",
         "updatedAt"
       ]
     },

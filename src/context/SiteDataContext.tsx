@@ -981,86 +981,100 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
 
     const cleanTitle = (project.title || '').trim().slice(0, 160);
 
+    const payload: Record<string, unknown> = {
+      slug: cleanSlug,
+      title: cleanTitle.length >= 2 ? cleanTitle : 'Untitled Project',
+      category: validCategory,
+      status: project.visibilityStatus === 'hidden' ? 'hidden' : 'published',
+      statusNote: ((project.statusNote || '').trim() || 'Published').slice(0, 120),
+      featured: Boolean(project.featured),
+      visualTone: validVisualTone,
+      visualIsPlaceholder: Boolean(project.visual?.isPlaceholder),
+      updatedAt: serverTimestamp(),
+    };
+
+    const setOptStr = (key: string, val: string | undefined, max: number) => {
+      const cleaned = (val || '').trim().slice(0, max);
+      if (cleaned) payload[key] = cleaned;
+    };
+
+    const setOptStrList = (key: string, arr: string[] | undefined, maxItems: number, maxLen?: number) => {
+      const cleaned = (arr || [])
+        .map((item) => {
+          const trimmed = String(item || '').trim();
+          return maxLen ? trimmed.slice(0, maxLen) : trimmed;
+        })
+        .filter(Boolean)
+        .slice(0, maxItems);
+      if (cleaned.length > 0) payload[key] = cleaned;
+    };
+
+    setOptStr('shortDescription', project.shortDescription, 500);
+    setOptStr('role', project.role, 160);
+    setOptStr('period', project.period, 80);
+    setOptStr('visualCaption', project.visual?.caption, 300);
+    setOptStr('visualLabel', project.visual?.aspectLabel, 80);
+    setOptStr('imageUrl', project.imageUrl, 1000);
+    setOptStr('visualAlt', project.visualAlt, 220);
+    setOptStrList('galleryImages', project.galleryImages, 2, 1000);
+
+    const cleanedGalleryMeta = (project.galleryMeta || [])
+      .slice(0, 2)
+      .map((m) => ({
+        alt: (m?.alt || '').trim().slice(0, 220),
+        caption: (m?.caption || '').trim().slice(0, 300),
+      }));
+    if (cleanedGalleryMeta.some((m) => m.alt || m.caption)) {
+      payload.galleryMeta = cleanedGalleryMeta;
+    }
+
+    setOptStr('overview', project.overview, 2500);
+    setOptStr('problem', project.problem, 2500);
+    setOptStrList('myRole', project.myRole, 20);
+    setOptStr('implementationSummary', project.implementation?.summary, 2500);
+    setOptStrList('stack', project.implementation?.stack, 25);
+    setOptStrList('decisions', project.implementation?.decisions, 20);
+    setOptStr('challenges', project.implementation?.challenges, 2000);
+    setOptStr('outcomeSummary', project.outcome?.summary, 2500);
+    setOptStrList('deliverables', project.outcome?.deliverables, 20);
+    setOptStr('verifiedMetricsNote', project.outcome?.verifiedMetricsNote, 600);
+    setOptStr('learning', project.learning, 2500);
+    setOptStr('liveUrl', project.liveUrl, 500);
+    setOptStr('githubUrl', project.githubUrl, 500);
+    setOptStr('demoVideoUrl', project.demoVideoUrl, 500);
+    setOptStr('demoVideoSecondaryUrl', project.demoVideoSecondaryUrl, 500);
+    setOptStr('achievementLabel', project.achievementLabel, 120);
+    setOptStr('achievementUrl', project.achievementUrl, 500);
+    setOptStr('achievementImageUrl', project.achievementImageUrl, 1000);
+
+    const cleanedDocs = (project.documents || [])
+      .map((docItem) => {
+        const validType: ProjectDocumentType =
+          docItem.type === 'Presentation' ||
+          docItem.type === 'Report' ||
+          docItem.type === 'Documentation' ||
+          docItem.type === 'Design'
+            ? docItem.type
+            : 'Presentation';
+        return {
+          title: (docItem.title || '').trim().slice(0, 140),
+          caption: (docItem.caption || '').trim().slice(0, 300),
+          type: validType,
+          url: (docItem.url || '').trim().slice(0, 500),
+        };
+      })
+      .filter((docItem) => docItem.title.length >= 1 && docItem.url.length >= 1)
+      .slice(0, 4);
+    if (cleanedDocs.length > 0) {
+      payload.documents = cleanedDocs;
+    }
+
+    setOptStr('ctaLabel', project.ctaLabel, 100);
+    setOptStr('ctaUrl', project.ctaUrl, 400);
+    setOptStrList('relatedJournalSlugs', project.relatedJournalSlugs, 10);
+
     try {
-      await setDoc(doc(db, 'projects', cleanSlug), {
-        slug: cleanSlug,
-        title: cleanTitle.length >= 2 ? cleanTitle : 'Untitled Project',
-        category: validCategory,
-        shortDescription: (project.shortDescription || '').trim().slice(0, 500),
-        role: (project.role || '').trim().slice(0, 160),
-        period: (project.period || '').trim().slice(0, 80),
-        status: project.visibilityStatus === 'hidden' ? 'hidden' : 'published',
-        statusNote: ((project.statusNote || '').trim() || 'Published').slice(0, 120),
-        featured: Boolean(project.featured),
-        visualTone: validVisualTone,
-        visualCaption: (project.visual?.caption || '').trim().slice(0, 300),
-        visualLabel: (project.visual?.aspectLabel || '').trim().slice(0, 80),
-        visualIsPlaceholder: Boolean(project.visual?.isPlaceholder),
-        imageUrl: (project.imageUrl || '').trim().slice(0, 1000),
-        visualAlt: (project.visualAlt || '').trim().slice(0, 220),
-        galleryImages: (project.galleryImages || [])
-          .map((u) => String(u || '').trim().slice(0, 1000))
-          .filter(Boolean)
-          .slice(0, 2),
-        galleryMeta: (project.galleryMeta || [])
-          .slice(0, 2)
-          .map((m) => ({
-            alt: (m?.alt || '').trim().slice(0, 220),
-            caption: (m?.caption || '').trim().slice(0, 300),
-          })),
-        overview: (project.overview || '').trim().slice(0, 2500),
-        problem: (project.problem || '').trim().slice(0, 2500),
-        myRole: (project.myRole || []).map((r) => String(r || '').trim()).filter(Boolean).slice(0, 20),
-        implementationSummary: (project.implementation?.summary || '').trim().slice(0, 2500),
-        stack: (project.implementation?.stack || [])
-          .map((s) => String(s || '').trim())
-          .filter(Boolean)
-          .slice(0, 25),
-        decisions: (project.implementation?.decisions || [])
-          .map((d) => String(d || '').trim())
-          .filter(Boolean)
-          .slice(0, 20),
-        challenges: (project.implementation?.challenges || '').trim().slice(0, 2000),
-        outcomeSummary: (project.outcome?.summary || '').trim().slice(0, 2500),
-        deliverables: (project.outcome?.deliverables || [])
-          .map((d) => String(d || '').trim())
-          .filter(Boolean)
-          .slice(0, 20),
-        verifiedMetricsNote: (project.outcome?.verifiedMetricsNote || '').trim().slice(0, 600),
-        learning: (project.learning || '').trim().slice(0, 2500),
-        liveUrl: (project.liveUrl || '').trim().slice(0, 500),
-        githubUrl: (project.githubUrl || '').trim().slice(0, 500),
-        demoVideoUrl: (project.demoVideoUrl || '').trim().slice(0, 500),
-        demoVideoSecondaryUrl: (project.demoVideoSecondaryUrl || '').trim().slice(0, 500),
-        achievementLabel: (project.achievementLabel || '').trim().slice(0, 120),
-        achievementUrl: (project.achievementUrl || '').trim().slice(0, 500),
-        achievementImageUrl: (project.achievementImageUrl || '').trim().slice(0, 1000),
-        documents: (project.documents || [])
-          .map((docItem) => {
-            const validType: ProjectDocumentType =
-              docItem.type === 'Presentation' ||
-              docItem.type === 'Report' ||
-              docItem.type === 'Documentation' ||
-              docItem.type === 'Design'
-                ? docItem.type
-                : 'Presentation';
-            return {
-              title: (docItem.title || '').trim().slice(0, 140),
-              caption: (docItem.caption || '').trim().slice(0, 300),
-              type: validType,
-              url: (docItem.url || '').trim().slice(0, 500),
-            };
-          })
-          .filter((docItem) => docItem.title.length >= 1 && docItem.url.length >= 1)
-          .slice(0, 4),
-        ctaLabel: (project.ctaLabel || '').trim().slice(0, 100),
-        ctaUrl: (project.ctaUrl || '').trim().slice(0, 400),
-        relatedJournalSlugs: (project.relatedJournalSlugs || [])
-          .map((s) => String(s || '').trim())
-          .filter(Boolean)
-          .slice(0, 10),
-        updatedAt: serverTimestamp(),
-      });
+      await setDoc(doc(db, 'projects', cleanSlug), payload);
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `projects/${cleanSlug}`);
     }

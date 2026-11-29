@@ -237,9 +237,9 @@ service cloud.firestore {
           'Community & Social Impact',
           'Experiments & Collaborations'
         ] &&
-        isValidString(data.shortDescription, 10, 500) &&
-        isValidString(data.role, 2, 160) &&
-        isValidString(data.period, 2, 80) &&
+        isValidString(data.shortDescription, 0, 500) &&
+        isValidString(data.role, 0, 160) &&
+        isValidString(data.period, 0, 80) &&
         data.status in ['published', 'hidden'] &&
         isValidString(data.statusNote, 1, 120) &&
         data.featured is bool &&
@@ -251,8 +251,8 @@ service cloud.firestore {
         isOptionalString(data, 'visualAlt', 220) &&
         (!('galleryImages' in data) || isValidStringList(data, 'galleryImages', 2)) &&
         (!('galleryMeta' in data) || isValidGalleryMetaList(data)) &&
-        isValidString(data.overview, 10, 2500) &&
-        isValidString(data.problem, 10, 2500) &&
+        isValidString(data.overview, 0, 2500) &&
+        isValidString(data.problem, 0, 2500) &&
         (!('myRole' in data) || isValidStringList(data, 'myRole', 20)) &&
         isOptionalString(data, 'implementationSummary', 2500) &&
         (!('stack' in data) || isValidStringList(data, 'stack', 25)) &&
@@ -262,8 +262,8 @@ service cloud.firestore {
         (!('deliverables' in data) || isValidStringList(data, 'deliverables', 20)) &&
         isOptionalString(data, 'verifiedMetricsNote', 600) &&
         isOptionalString(data, 'learning', 2500) &&
-        isOptionalString(data, 'liveUrl', 300) &&
-        isOptionalString(data, 'githubUrl', 300) &&
+        isOptionalString(data, 'liveUrl', 500) &&
+        isOptionalString(data, 'githubUrl', 500) &&
         isOptionalString(data, 'demoVideoUrl', 500) &&
         isOptionalString(data, 'demoVideoSecondaryUrl', 500) &&
         isOptionalString(data, 'achievementLabel', 120) &&
@@ -332,9 +332,9 @@ service cloud.firestore {
           'Note',
           'Behind the Scenes'
         ] &&
-        isValidString(data.date, 2, 80) &&
+        isValidString(data.date, 0, 80) &&
         isOptionalString(data, 'readTimeOrMedium', 120) &&
-        isValidString(data.excerpt, 10, 600) &&
+        isValidString(data.excerpt, 0, 600) &&
         isValidStringList(data, 'body', 50) &&
         isValidStringList(data, 'tags', 10) &&
         data.featured is bool &&
@@ -382,10 +382,10 @@ service cloud.firestore {
           'updatedAt'
         ]) &&
         isValidId(data.id) &&
-        isValidString(data.period, 2, 80) &&
+        isValidString(data.period, 0, 80) &&
         isValidString(data.title, 2, 180) &&
-        isValidString(data.category, 2, 80) &&
-        isValidString(data.description, 5, 600) &&
+        isValidString(data.category, 0, 80) &&
+        isValidString(data.description, 0, 600) &&
         isOptionalString(data, 'relatedSlug', 128) &&
         (!('relatedType' in data) || data.relatedType in ['work', 'journal', 'none']) &&
         data.status in ['confirmed', 'draft'] &&
@@ -511,14 +511,14 @@ service cloud.firestore {
         isValidId(data.slug) &&
         isValidString(data.mountainName, 2, 160) &&
         isValidString(data.title, 2, 200) &&
-        isValidString(data.region, 2, 140) &&
+        isValidString(data.region, 0, 140) &&
         isOptionalString(data, 'elevation', 60) &&
         isOptionalString(data, 'distance', 60) &&
         isOptionalString(data, 'duration', 60) &&
         data.difficulty in ['Easy', 'Moderate', 'Challenging', 'Expedition'] &&
-        isValidString(data.dateHiked, 2, 80) &&
+        isValidString(data.dateHiked, 0, 80) &&
         data.achievementStatus in ['Summited', 'Completed', 'Attempted', 'Planned'] &&
-        isValidString(data.experienceSummary, 10, 600) &&
+        isValidString(data.experienceSummary, 0, 600) &&
         isValidStringList(data, 'blogBody', 50) &&
         isValidStringList(data, 'highlights', 15) &&
         isOptionalString(data, 'imageUrl', 1000) &&
@@ -560,7 +560,7 @@ service cloud.firestore {
         isValidString(data.title, 1, 200) &&
         isValidString(data.author, 1, 160) &&
         data.readingStatus in ['reading', 'finished'] &&
-        isValidString(data.reflections, 5, 2500) &&
+        isValidString(data.reflections, 0, 2500) &&
         isOptionalString(data, 'dateLabel', 80) &&
         isOptionalString(data, 'coverImageUrl', 1000) &&
         data.visibility in ['public', 'hidden'] &&
@@ -598,7 +598,7 @@ service cloud.firestore {
       allow get: if isValidId(projectId) && (existing().status == 'published' || isAdmin());
       allow list: if existing().status == 'published' || isAdmin();
       allow create: if isAdmin() && isValidId(projectId) && isValidProject(incoming()) && incoming().slug == projectId;
-      allow update: if isAdmin() && isValidId(projectId) && isValidProject(incoming()) && incoming().slug == existing().slug;
+      allow update: if isAdmin() && isValidId(projectId) && isValidProject(incoming()) && incoming().slug == projectId;
       allow delete: if isAdmin() && isValidId(projectId);
     }
 
@@ -607,7 +607,7 @@ service cloud.firestore {
       allow get: if isValidId(entryId) && (existing().status == 'published' || isAdmin());
       allow list: if existing().status == 'published' || isAdmin();
       allow create: if isAdmin() && isValidId(entryId) && isValidJournalEntry(incoming()) && incoming().slug == entryId;
-      allow update: if isAdmin() && isValidId(entryId) && isValidJournalEntry(incoming()) && incoming().slug == existing().slug;
+      allow update: if isAdmin() && isValidId(entryId) && isValidJournalEntry(incoming()) && incoming().slug == entryId;
       allow delete: if isAdmin() && isValidId(entryId);
     }
 
@@ -645,7 +645,7 @@ service cloud.firestore {
       allow get: if isValidId(hikeId) && (existing().status == 'published' || isAdmin());
       allow list: if existing().status == 'published' || isAdmin();
       allow create: if isAdmin() && isValidId(hikeId) && isValidHikingEntry(incoming()) && incoming().slug == hikeId;
-      allow update: if isAdmin() && isValidId(hikeId) && isValidHikingEntry(incoming()) && incoming().slug == existing().slug;
+      allow update: if isAdmin() && isValidId(hikeId) && isValidHikingEntry(incoming()) && incoming().slug == hikeId;
       allow delete: if isAdmin() && isValidId(hikeId);
     }
 

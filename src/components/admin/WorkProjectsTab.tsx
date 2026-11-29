@@ -67,8 +67,18 @@ export function WorkProjectsTab({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
-    if (!editing.slug.trim() || !editing.title.trim()) {
-      onNotify('err', 'Project slug and title are required.');
+    const normalizedSlug = editing.slug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    if (normalizedSlug.length < 2) {
+      onNotify('err', 'URL slug must be at least 2 letters or numbers (e.g. narisuraksha-directory).');
+      return;
+    }
+    if (editing.title.trim().length < 2) {
+      onNotify('err', 'Project title must be at least 2 characters.');
       return;
     }
     if (editing.demoVideoUrl?.trim() && !isSafeExternalHttpUrl(editing.demoVideoUrl)) {

@@ -42,6 +42,7 @@ import { SOCIAL_PROFILES } from '../config/social';
 import {
   PROJECTS,
   type ProjectCaseStudy,
+  type ProjectCategory,
   type ProjectDocumentLink,
   type ProjectDocumentType,
 } from '../content/projects';
@@ -952,26 +953,53 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const upsertProject = useCallback(async (project: LiveProject) => {
-    const cleanSlug = project.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 128);
+    const rawSlug = project.slug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 128);
+    const cleanSlug =
+      rawSlug.length >= 2 ? rawSlug : `project-${Date.now().toString().slice(-6)}`;
+
+    const validCategory: ProjectCategory =
+      project.category === 'Digital Projects' ||
+      project.category === 'Products & Ventures' ||
+      project.category === 'Community & Social Impact' ||
+      project.category === 'Experiments & Collaborations'
+        ? project.category
+        : 'Digital Projects';
+
+    const validVisualTone: 'forest' | 'terracotta' | 'sage' | 'charcoal' =
+      project.visual?.tone === 'forest' ||
+      project.visual?.tone === 'terracotta' ||
+      project.visual?.tone === 'sage' ||
+      project.visual?.tone === 'charcoal'
+        ? project.visual.tone
+        : 'forest';
+
+    const cleanTitle = (project.title || '').trim().slice(0, 160);
+
     try {
       await setDoc(doc(db, 'projects', cleanSlug), {
         slug: cleanSlug,
-        title: project.title.trim().slice(0, 160),
-        category: project.category,
-        shortDescription: project.shortDescription.trim().slice(0, 500),
-        role: project.role.trim().slice(0, 160),
-        period: project.period.trim().slice(0, 80),
-        status: project.visibilityStatus,
-        statusNote: (project.statusNote.trim() || 'Published').slice(0, 120),
+        title: cleanTitle.length >= 2 ? cleanTitle : 'Untitled Project',
+        category: validCategory,
+        shortDescription: (project.shortDescription || '').trim().slice(0, 500),
+        role: (project.role || '').trim().slice(0, 160),
+        period: (project.period || '').trim().slice(0, 80),
+        status: project.visibilityStatus === 'hidden' ? 'hidden' : 'published',
+        statusNote: ((project.statusNote || '').trim() || 'Published').slice(0, 120),
         featured: Boolean(project.featured),
-        visualTone: project.visual.tone,
-        visualCaption: project.visual.caption.trim().slice(0, 300),
-        visualLabel: project.visual.aspectLabel.trim().slice(0, 80),
-        visualIsPlaceholder: Boolean(project.visual.isPlaceholder),
+        visualTone: validVisualTone,
+        visualCaption: (project.visual?.caption || '').trim().slice(0, 300),
+        visualLabel: (project.visual?.aspectLabel || '').trim().slice(0, 80),
+        visualIsPlaceholder: Boolean(project.visual?.isPlaceholder),
         imageUrl: (project.imageUrl || '').trim().slice(0, 1000),
         visualAlt: (project.visualAlt || '').trim().slice(0, 220),
         galleryImages: (project.galleryImages || [])
-          .map((u) => u.trim().slice(0, 1000))
+          .map((u) => String(u || '').trim().slice(0, 1000))
           .filter(Boolean)
           .slice(0, 2),
         galleryMeta: (project.galleryMeta || [])
@@ -980,19 +1008,28 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
             alt: (m?.alt || '').trim().slice(0, 220),
             caption: (m?.caption || '').trim().slice(0, 300),
           })),
-        overview: project.overview.trim().slice(0, 2500),
-        problem: project.problem.trim().slice(0, 2500),
-        myRole: project.myRole.map((r) => r.trim()).filter(Boolean).slice(0, 20),
-        implementationSummary: project.implementation.summary.trim().slice(0, 2500),
-        stack: project.implementation.stack.map((s) => s.trim()).filter(Boolean).slice(0, 25),
-        decisions: project.implementation.decisions.map((d) => d.trim()).filter(Boolean).slice(0, 20),
-        challenges: project.implementation.challenges.trim().slice(0, 2000),
-        outcomeSummary: project.outcome.summary.trim().slice(0, 2500),
-        deliverables: project.outcome.deliverables.map((d) => d.trim()).filter(Boolean).slice(0, 20),
-        verifiedMetricsNote: project.outcome.verifiedMetricsNote.trim().slice(0, 600),
-        learning: project.learning.trim().slice(0, 2500),
-        liveUrl: (project.liveUrl || '').trim().slice(0, 300),
-        githubUrl: (project.githubUrl || '').trim().slice(0, 300),
+        overview: (project.overview || '').trim().slice(0, 2500),
+        problem: (project.problem || '').trim().slice(0, 2500),
+        myRole: (project.myRole || []).map((r) => String(r || '').trim()).filter(Boolean).slice(0, 20),
+        implementationSummary: (project.implementation?.summary || '').trim().slice(0, 2500),
+        stack: (project.implementation?.stack || [])
+          .map((s) => String(s || '').trim())
+          .filter(Boolean)
+          .slice(0, 25),
+        decisions: (project.implementation?.decisions || [])
+          .map((d) => String(d || '').trim())
+          .filter(Boolean)
+          .slice(0, 20),
+        challenges: (project.implementation?.challenges || '').trim().slice(0, 2000),
+        outcomeSummary: (project.outcome?.summary || '').trim().slice(0, 2500),
+        deliverables: (project.outcome?.deliverables || [])
+          .map((d) => String(d || '').trim())
+          .filter(Boolean)
+          .slice(0, 20),
+        verifiedMetricsNote: (project.outcome?.verifiedMetricsNote || '').trim().slice(0, 600),
+        learning: (project.learning || '').trim().slice(0, 2500),
+        liveUrl: (project.liveUrl || '').trim().slice(0, 500),
+        githubUrl: (project.githubUrl || '').trim().slice(0, 500),
         demoVideoUrl: (project.demoVideoUrl || '').trim().slice(0, 500),
         demoVideoSecondaryUrl: (project.demoVideoSecondaryUrl || '').trim().slice(0, 500),
         achievementLabel: (project.achievementLabel || '').trim().slice(0, 120),
@@ -1018,7 +1055,10 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
           .slice(0, 4),
         ctaLabel: (project.ctaLabel || '').trim().slice(0, 100),
         ctaUrl: (project.ctaUrl || '').trim().slice(0, 400),
-        relatedJournalSlugs: project.relatedJournalSlugs.slice(0, 10),
+        relatedJournalSlugs: (project.relatedJournalSlugs || [])
+          .map((s) => String(s || '').trim())
+          .filter(Boolean)
+          .slice(0, 10),
         updatedAt: serverTimestamp(),
       });
     } catch (error) {

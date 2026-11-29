@@ -42,6 +42,133 @@ export function isSafeExternalHttpUrl(url: string | undefined | null): boolean {
   }
 }
 
+export function isSafeActionUrl(url: string | undefined | null): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//');
+  }
+  if (trimmed.toLowerCase().startsWith('mailto:')) {
+    const address = trimmed.slice(7).split('?')[0].trim();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address);
+  }
+  return isSafeExternalHttpUrl(trimmed);
+}
+
+export interface ParsedDemoVideo {
+  platform: string;
+  embedType: 'youtube' | 'vimeo' | 'external';
+  embedUrl?: string;
+  thumbnailUrl?: string;
+  videoId?: string;
+  externalUrl: string;
+  mayRequireLogin: boolean;
+}
+
+export function detectPlatformLabel(url: string): { platform: string; mayRequireLogin: boolean } {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./i, '').toLowerCase();
+    if (host.includes('youtube.com') || host === 'youtu.be') {
+      return { platform: 'YouTube', mayRequireLogin: false };
+    }
+    if (host.includes('vimeo.com')) {
+      return { platform: 'Vimeo', mayRequireLogin: false };
+    }
+    if (host.includes('linkedin.com') || host === 'lnkd.in') {
+      return { platform: 'LinkedIn', mayRequireLogin: true };
+    }
+    if (host.includes('instagram.com') || host === 'instagr.am') {
+      return { platform: 'Instagram', mayRequireLogin: true };
+    }
+    if (host.includes('drive.google.com') || host.includes('docs.google.com')) {
+      return { platform: 'Google Drive', mayRequireLogin: false };
+    }
+    if (host.includes('loom.com')) {
+      return { platform: 'Loom', mayRequireLogin: false };
+    }
+    if (host === 'x.com' || host.includes('twitter.com')) {
+      return { platform: 'X', mayRequireLogin: true };
+    }
+    if (host.includes('github.com')) {
+      return { platform: 'GitHub', mayRequireLogin: false };
+    }
+    return { platform: host, mayRequireLogin: false };
+  } catch {
+    return { platform: 'External Link', mayRequireLogin: false };
+  }
+}
+
+export function parseDemoVideoUrl(rawUrl: string | undefined | null): ParsedDemoVideo | null {
+  if (!rawUrl || !isSafeExternalHttpUrl(rawUrl)) return null;
+  const trimmed = rawUrl.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+  const pathParts = parsed.pathname.split('/').filter(Boolean);
+
+  // YouTube detection (watch?v=, youtu.be/, shorts/, embed/, live/)
+  if (
+    host === 'youtu.be' ||
+    host === 'youtube.com' ||
+    host === 'm.youtube.com' ||
+    host === 'youtube-nocookie.com'
+  ) {
+    let videoId = '';
+    if (host === 'youtu.be' && pathParts[0]) {
+      videoId = pathParts[0];
+    } else if (parsed.searchParams.get('v')) {
+      videoId = parsed.searchParams.get('v') || '';
+    } else if (
+      (pathParts[0] === 'embed' || pathParts[0] === 'shorts' || pathParts[0] === 'live') &&
+      pathParts[1]
+    ) {
+      videoId = pathParts[1];
+    }
+
+    if (/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+      return {
+        platform: 'YouTube',
+        embedType: 'youtube',
+        videoId,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`,
+        thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        externalUrl: trimmed,
+        mayRequireLogin: false,
+      };
+    }
+  }
+
+  // Vimeo detection (vimeo.com/123456789, player.vimeo.com/video/123456789, channels/.../123456789)
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    const numericSegment = [...pathParts].reverse().find((seg) => /^\d{5,15}$/.test(seg));
+    if (numericSegment) {
+      return {
+        platform: 'Vimeo',
+        embedType: 'vimeo',
+        videoId: numericSegment,
+        embedUrl: `https://player.vimeo.com/video/${numericSegment}?autoplay=1`,
+        externalUrl: trimmed,
+        mayRequireLogin: false,
+      };
+    }
+  }
+
+  // Any other platform (LinkedIn, Instagram, Google Drive, Loom, etc.) -> clean external preview card
+  const { platform, mayRequireLogin } = detectPlatformLabel(trimmed);
+  return {
+    platform,
+    embedType: 'external',
+    externalUrl: trimmed,
+    mayRequireLogin,
+  };
+}
+
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

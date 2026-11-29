@@ -5,6 +5,7 @@ interface EditorialVisualProps {
   variant: 'portrait-placeholder' | 'project' | 'sketch-study' | 'editorial-frame';
   tone?: 'forest' | 'terracotta' | 'sage' | 'charcoal' | 'ivory';
   title: string;
+  alt?: string;
   caption?: string;
   badgeLabel?: string;
   imageUrl?: string;
@@ -181,6 +182,7 @@ export function EditorialVisual({
   variant,
   tone = 'sage',
   title,
+  alt,
   caption,
   badgeLabel,
   imageUrl,
@@ -208,7 +210,7 @@ export function EditorialVisual({
           {resolvedImageUrl ? (
             <img
               src={resolvedImageUrl}
-              alt={title}
+              alt={alt?.trim() || title}
               loading={priority ? 'eager' : 'lazy'}
               decoding="async"
               referrerPolicy="no-referrer"

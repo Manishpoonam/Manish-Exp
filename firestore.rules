@@ -138,6 +138,40 @@ service cloud.firestore {
         data.updatedAt == request.time;
     }
 
+    function isValidGalleryMetaItem(item) {
+      return item is map &&
+        item.keys().hasAll(['alt', 'caption']) &&
+        item.keys().hasOnly(['alt', 'caption']) &&
+        isValidString(item.alt, 0, 220) &&
+        isValidString(item.caption, 0, 300);
+    }
+
+    function isValidGalleryMetaList(data) {
+      return data.galleryMeta is list &&
+        data.galleryMeta.size() <= 2 &&
+        (data.galleryMeta.size() < 1 || isValidGalleryMetaItem(data.galleryMeta[0])) &&
+        (data.galleryMeta.size() < 2 || isValidGalleryMetaItem(data.galleryMeta[1]));
+    }
+
+    function isValidProjectDocument(docItem) {
+      return docItem is map &&
+        docItem.keys().hasAll(['title', 'caption', 'type', 'url']) &&
+        docItem.keys().hasOnly(['title', 'caption', 'type', 'url']) &&
+        isValidString(docItem.title, 1, 140) &&
+        isValidString(docItem.caption, 0, 300) &&
+        docItem.type in ['Presentation', 'Report', 'Documentation', 'Design'] &&
+        isValidString(docItem.url, 1, 500);
+    }
+
+    function isValidProjectDocumentsList(data) {
+      return data.documents is list &&
+        data.documents.size() <= 4 &&
+        (data.documents.size() < 1 || isValidProjectDocument(data.documents[0])) &&
+        (data.documents.size() < 2 || isValidProjectDocument(data.documents[1])) &&
+        (data.documents.size() < 3 || isValidProjectDocument(data.documents[2])) &&
+        (data.documents.size() < 4 || isValidProjectDocument(data.documents[3]));
+    }
+
     function isValidProject(data) {
       return data.keys().hasAll([
           'slug',
@@ -168,7 +202,9 @@ service cloud.firestore {
           'visualLabel',
           'visualIsPlaceholder',
           'imageUrl',
+          'visualAlt',
           'galleryImages',
+          'galleryMeta',
           'overview',
           'problem',
           'myRole',
@@ -182,6 +218,14 @@ service cloud.firestore {
           'learning',
           'liveUrl',
           'githubUrl',
+          'demoVideoUrl',
+          'demoVideoSecondaryUrl',
+          'achievementLabel',
+          'achievementUrl',
+          'achievementImageUrl',
+          'documents',
+          'ctaLabel',
+          'ctaUrl',
           'relatedJournalSlugs',
           'updatedAt'
         ]) &&
@@ -204,7 +248,9 @@ service cloud.firestore {
         isOptionalString(data, 'visualLabel', 80) &&
         (!('visualIsPlaceholder' in data) || data.visualIsPlaceholder is bool) &&
         isOptionalString(data, 'imageUrl', 1000) &&
+        isOptionalString(data, 'visualAlt', 220) &&
         (!('galleryImages' in data) || isValidStringList(data, 'galleryImages', 2)) &&
+        (!('galleryMeta' in data) || isValidGalleryMetaList(data)) &&
         isValidString(data.overview, 10, 2500) &&
         isValidString(data.problem, 10, 2500) &&
         (!('myRole' in data) || isValidStringList(data, 'myRole', 20)) &&
@@ -218,6 +264,14 @@ service cloud.firestore {
         isOptionalString(data, 'learning', 2500) &&
         isOptionalString(data, 'liveUrl', 300) &&
         isOptionalString(data, 'githubUrl', 300) &&
+        isOptionalString(data, 'demoVideoUrl', 500) &&
+        isOptionalString(data, 'demoVideoSecondaryUrl', 500) &&
+        isOptionalString(data, 'achievementLabel', 120) &&
+        isOptionalString(data, 'achievementUrl', 500) &&
+        isOptionalString(data, 'achievementImageUrl', 1000) &&
+        (!('documents' in data) || isValidProjectDocumentsList(data)) &&
+        isOptionalString(data, 'ctaLabel', 100) &&
+        isOptionalString(data, 'ctaUrl', 400) &&
         (!('relatedJournalSlugs' in data) || isValidStringList(data, 'relatedJournalSlugs', 10)) &&
         data.updatedAt == request.time;
     }

@@ -3,11 +3,18 @@ import { Trash2, Upload } from 'lucide-react';
 import { ResolvedImg } from '../ResolvedImg';
 import type { CropAspectPreset } from './adminTypes';
 
+export interface GalleryItemMeta {
+  alt: string;
+  caption: string;
+}
+
 interface ExtraGalleryEditorProps {
   busy: boolean;
   images: string[];
+  meta?: GalleryItemMeta[];
   assetPrefix: string;
   onChange: (nextImages: string[]) => void;
+  onChangeMeta?: (nextMeta: GalleryItemMeta[]) => void;
   onUploadImage: (
     file: File,
     assetName: string,
@@ -19,17 +26,67 @@ interface ExtraGalleryEditorProps {
 export function ExtraGalleryEditor({
   busy,
   images,
+  meta = [],
   assetPrefix,
   onChange,
+  onChangeMeta,
   onUploadImage,
-  onNotify,
 }: ExtraGalleryEditorProps) {
   const slots: [string, string] = [images[0] || '', images[1] || ''];
+  const metaSlots: [GalleryItemMeta, GalleryItemMeta] = [
+    { alt: meta[0]?.alt || '', caption: meta[0]?.caption || '' },
+    { alt: meta[1]?.alt || '', caption: meta[1]?.caption || '' },
+  ];
+
+  const emitSynced = (nextUrls: [string, string], nextMeta: [GalleryItemMeta, GalleryItemMeta]) => {
+    const compactedUrls: string[] = [];
+    const compactedMeta: GalleryItemMeta[] = [];
+
+    ([0, 1] as const).forEach((i) => {
+      const cleaned = nextUrls[i].trim();
+      if (cleaned) {
+        compactedUrls.push(cleaned);
+        compactedMeta.push({
+          alt: nextMeta[i].alt,
+          caption: nextMeta[i].caption,
+        });
+      }
+    });
+
+    onChange(compactedUrls.slice(0, 2));
+    if (onChangeMeta) {
+      onChangeMeta(compactedMeta.slice(0, 2));
+    }
+  };
 
   const updateSlot = (index: 0 | 1, value: string) => {
-    const next = [...slots];
-    next[index] = value;
-    onChange(next.map((u) => u.trim()).filter(Boolean).slice(0, 2));
+    const nextUrls: [string, string] = [...slots];
+    const nextMeta: [GalleryItemMeta, GalleryItemMeta] = [
+      { ...metaSlots[0] },
+      { ...metaSlots[1] },
+    ];
+    nextUrls[index] = value;
+    if (!value.trim()) {
+      nextMeta[index] = { alt: '', caption: '' };
+    }
+    emitSynced(nextUrls, nextMeta);
+  };
+
+  const updateSlotMeta = (index: 0 | 1, field: 'alt' | 'caption', value: string) => {
+    if (!onChangeMeta) return;
+    const nextMeta: [GalleryItemMeta, GalleryItemMeta] = [
+      { ...metaSlots[0] },
+      { ...metaSlots[1] },
+    ];
+    nextMeta[index] = { ...nextMeta[index], [field]: value };
+    // Preserve alignment with currently filled URLs
+    const compactedMeta: GalleryItemMeta[] = [];
+    ([0, 1] as const).forEach((i) => {
+      if (slots[i].trim() || i === index) {
+        compactedMeta.push(nextMeta[i]);
+      }
+    });
+    onChangeMeta(compactedMeta.slice(0, 2));
   };
 
   const handleSlotUpload = async (
@@ -56,14 +113,15 @@ export function ExtraGalleryEditor({
           Additional Collage Photos (Optional — up to 2 extra images)
         </p>
         <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
-          Add 1 or 2 extra photos to automatically display a clean editorial collage with fullscreen
-          lightbox on the detail page.
+          Add 1 or 2 extra screenshots or photos to display a clean editorial collage with
+          fullscreen lightbox on the detail page.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {([0, 1] as const).map((idx) => {
           const val = slots[idx];
+          const itemMeta = metaSlots[idx];
           return (
             <div
               key={idx}
@@ -89,7 +147,7 @@ export function ExtraGalleryEditor({
               {val && (
                 <ResolvedImg
                   src={val}
-                  alt={`Extra collage photo ${idx + 1}`}
+                  alt={itemMeta.alt || `Extra collage photo ${idx + 1}`}
                   className="h-28 w-full rounded-md border border-[var(--border)] object-cover"
                 />
               )}
@@ -114,6 +172,37 @@ export function ExtraGalleryEditor({
                   />
                 </label>
               </div>
+
+              {onChangeMeta && val && (
+                <div className="space-y-2 border-t border-[var(--border)] pt-2.5">
+                  <div>
+                    <label className="block text-[11px] font-medium text-[var(--ink-muted)]">
+                      Alt text (accessibility)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={220}
+                      value={itemMeta.alt}
+                      onChange={(e) => updateSlotMeta(idx, 'alt', e.target.value)}
+                      placeholder="e.g. Mobile checkout screen showing order summary"
+                      className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[var(--ink-muted)]">
+                      Screenshot caption
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={itemMeta.caption}
+                      onChange={(e) => updateSlotMeta(idx, 'caption', e.target.value)}
+                      placeholder="e.g. Streamlined 2-step flow designed for low-bandwidth phones"
+                      className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}

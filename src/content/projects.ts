@@ -4,6 +4,27 @@ export type ProjectCategory =
   | 'Community & Social Impact'
   | 'Experiments & Collaborations';
 
+export type ProjectDocumentType = 'Presentation' | 'Report' | 'Documentation' | 'Design';
+
+export const PROJECT_DOCUMENT_TYPES: ProjectDocumentType[] = [
+  'Presentation',
+  'Report',
+  'Documentation',
+  'Design',
+];
+
+export interface ProjectDocumentLink {
+  title: string;
+  caption: string;
+  type: ProjectDocumentType;
+  url: string;
+}
+
+export interface ProjectGalleryMeta {
+  alt: string;
+  caption: string;
+}
+
 export interface ProjectVisualSpec {
   tone: 'forest' | 'terracotta' | 'sage' | 'charcoal';
   caption: string;
@@ -22,6 +43,7 @@ export interface ProjectCaseStudy {
   statusNote: string;
   featured: boolean;
   visual: ProjectVisualSpec;
+  visualAlt?: string;
   overview: string;
   problem: string;
   myRole: string[];
@@ -39,7 +61,16 @@ export interface ProjectCaseStudy {
   learning: string;
   liveUrl?: string;
   githubUrl?: string;
+  demoVideoUrl?: string;
+  demoVideoSecondaryUrl?: string;
+  achievementLabel?: string;
+  achievementUrl?: string;
+  achievementImageUrl?: string;
+  documents?: ProjectDocumentLink[];
+  ctaLabel?: string;
+  ctaUrl?: string;
   galleryImages?: string[];
+  galleryMeta?: ProjectGalleryMeta[];
   relatedJournalSlugs: string[];
 }
 

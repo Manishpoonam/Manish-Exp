@@ -39,7 +39,12 @@ import {
 } from '../lib/firebase';
 import { SITE_CONFIG } from '../config/site';
 import { SOCIAL_PROFILES } from '../config/social';
-import { PROJECTS, type ProjectCaseStudy } from '../content/projects';
+import {
+  PROJECTS,
+  type ProjectCaseStudy,
+  type ProjectDocumentLink,
+  type ProjectDocumentType,
+} from '../content/projects';
 import {
   EXTERNAL_MEDIA_HIGHLIGHTS,
   JOURNAL_ENTRIES,
@@ -336,8 +341,17 @@ function mapProjectDoc(id: string, d: DocumentData): LiveProject {
       aspectLabel: String(d.visualLabel || 'Project Preview'),
     },
     imageUrl: typeof d.imageUrl === 'string' ? d.imageUrl : '',
+    visualAlt: typeof d.visualAlt === 'string' ? d.visualAlt : '',
     galleryImages: Array.isArray(d.galleryImages)
       ? d.galleryImages.map(String).filter(Boolean).slice(0, 2)
+      : [],
+    galleryMeta: Array.isArray(d.galleryMeta)
+      ? d.galleryMeta
+          .slice(0, 2)
+          .map((item: { alt?: unknown; caption?: unknown }) => ({
+            alt: typeof item?.alt === 'string' ? item.alt : '',
+            caption: typeof item?.caption === 'string' ? item.caption : '',
+          }))
       : [],
     overview: String(d.overview || ''),
     problem: String(d.problem || ''),
@@ -356,6 +370,35 @@ function mapProjectDoc(id: string, d: DocumentData): LiveProject {
     learning: String(d.learning || ''),
     liveUrl: typeof d.liveUrl === 'string' && d.liveUrl ? d.liveUrl : undefined,
     githubUrl: typeof d.githubUrl === 'string' && d.githubUrl ? d.githubUrl : undefined,
+    demoVideoUrl: typeof d.demoVideoUrl === 'string' ? d.demoVideoUrl : '',
+    demoVideoSecondaryUrl:
+      typeof d.demoVideoSecondaryUrl === 'string' ? d.demoVideoSecondaryUrl : '',
+    achievementLabel: typeof d.achievementLabel === 'string' ? d.achievementLabel : '',
+    achievementUrl: typeof d.achievementUrl === 'string' ? d.achievementUrl : '',
+    achievementImageUrl: typeof d.achievementImageUrl === 'string' ? d.achievementImageUrl : '',
+    documents: Array.isArray(d.documents)
+      ? d.documents
+          .slice(0, 4)
+          .map((docItem: { title?: unknown; caption?: unknown; type?: unknown; url?: unknown }) => {
+            const rawType = String(docItem?.type || 'Presentation');
+            const type: ProjectDocumentType =
+              rawType === 'Presentation' ||
+              rawType === 'Report' ||
+              rawType === 'Documentation' ||
+              rawType === 'Design'
+                ? rawType
+                : 'Presentation';
+            return {
+              title: typeof docItem?.title === 'string' ? docItem.title : '',
+              caption: typeof docItem?.caption === 'string' ? docItem.caption : '',
+              type,
+              url: typeof docItem?.url === 'string' ? docItem.url : '',
+            } as ProjectDocumentLink;
+          })
+          .filter((docItem) => docItem.title && docItem.url)
+      : [],
+    ctaLabel: typeof d.ctaLabel === 'string' ? d.ctaLabel : '',
+    ctaUrl: typeof d.ctaUrl === 'string' ? d.ctaUrl : '',
     relatedJournalSlugs: Array.isArray(d.relatedJournalSlugs)
       ? d.relatedJournalSlugs.map(String)
       : [],
@@ -926,10 +969,17 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
         visualLabel: project.visual.aspectLabel.trim().slice(0, 80),
         visualIsPlaceholder: Boolean(project.visual.isPlaceholder),
         imageUrl: (project.imageUrl || '').trim().slice(0, 1000),
+        visualAlt: (project.visualAlt || '').trim().slice(0, 220),
         galleryImages: (project.galleryImages || [])
           .map((u) => u.trim().slice(0, 1000))
           .filter(Boolean)
           .slice(0, 2),
+        galleryMeta: (project.galleryMeta || [])
+          .slice(0, 2)
+          .map((m) => ({
+            alt: (m?.alt || '').trim().slice(0, 220),
+            caption: (m?.caption || '').trim().slice(0, 300),
+          })),
         overview: project.overview.trim().slice(0, 2500),
         problem: project.problem.trim().slice(0, 2500),
         myRole: project.myRole.map((r) => r.trim()).filter(Boolean).slice(0, 20),
@@ -943,6 +993,31 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
         learning: project.learning.trim().slice(0, 2500),
         liveUrl: (project.liveUrl || '').trim().slice(0, 300),
         githubUrl: (project.githubUrl || '').trim().slice(0, 300),
+        demoVideoUrl: (project.demoVideoUrl || '').trim().slice(0, 500),
+        demoVideoSecondaryUrl: (project.demoVideoSecondaryUrl || '').trim().slice(0, 500),
+        achievementLabel: (project.achievementLabel || '').trim().slice(0, 120),
+        achievementUrl: (project.achievementUrl || '').trim().slice(0, 500),
+        achievementImageUrl: (project.achievementImageUrl || '').trim().slice(0, 1000),
+        documents: (project.documents || [])
+          .map((docItem) => {
+            const validType: ProjectDocumentType =
+              docItem.type === 'Presentation' ||
+              docItem.type === 'Report' ||
+              docItem.type === 'Documentation' ||
+              docItem.type === 'Design'
+                ? docItem.type
+                : 'Presentation';
+            return {
+              title: (docItem.title || '').trim().slice(0, 140),
+              caption: (docItem.caption || '').trim().slice(0, 300),
+              type: validType,
+              url: (docItem.url || '').trim().slice(0, 500),
+            };
+          })
+          .filter((docItem) => docItem.title.length >= 1 && docItem.url.length >= 1)
+          .slice(0, 4),
+        ctaLabel: (project.ctaLabel || '').trim().slice(0, 100),
+        ctaUrl: (project.ctaUrl || '').trim().slice(0, 400),
         relatedJournalSlugs: project.relatedJournalSlugs.slice(0, 10),
         updatedAt: serverTimestamp(),
       });

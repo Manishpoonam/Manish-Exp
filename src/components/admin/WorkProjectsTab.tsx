@@ -1,8 +1,23 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, PenSquare, Plus, Upload } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Award,
+  FileText,
+  Megaphone,
+  PenSquare,
+  Plus,
+  Trash2,
+  Upload,
+  Video,
+} from 'lucide-react';
 import type { LiveProject } from '../../context/SiteDataContext';
-import type { ProjectCategory } from '../../content/projects';
+import {
+  PROJECT_DOCUMENT_TYPES,
+  type ProjectCategory,
+  type ProjectDocumentLink,
+  type ProjectDocumentType,
+} from '../../content/projects';
 import {
   createEmptyProject,
   INPUT_CLASS,
@@ -12,6 +27,11 @@ import {
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 import { ExtraGalleryEditor } from './ExtraGalleryEditor';
 import { ResolvedImg } from '../ResolvedImg';
+import {
+  isSafeActionUrl,
+  isSafeExternalHttpUrl,
+  parseDemoVideoUrl,
+} from '../../lib/mediaUtils';
 
 interface WorkProjectsTabProps {
   busy: boolean;
@@ -51,6 +71,55 @@ export function WorkProjectsTab({
       onNotify('err', 'Project slug and title are required.');
       return;
     }
+    if (editing.demoVideoUrl?.trim() && !isSafeExternalHttpUrl(editing.demoVideoUrl)) {
+      onNotify('err', 'Demo video link must be a valid https:// URL.');
+      return;
+    }
+    if (
+      editing.demoVideoSecondaryUrl?.trim() &&
+      !isSafeExternalHttpUrl(editing.demoVideoSecondaryUrl)
+    ) {
+      onNotify('err', 'Secondary demo reference link must be a valid https:// URL.');
+      return;
+    }
+    if (editing.achievementUrl?.trim() && !isSafeExternalHttpUrl(editing.achievementUrl)) {
+      onNotify('err', 'Achievement link must be a valid https:// URL.');
+      return;
+    }
+    if (
+      editing.achievementImageUrl?.trim() &&
+      !isSafeExternalHttpUrl(editing.achievementImageUrl)
+    ) {
+      onNotify('err', 'Achievement image must be a valid external https:// image link.');
+      return;
+    }
+    if (editing.ctaUrl?.trim() && !isSafeActionUrl(editing.ctaUrl)) {
+      onNotify('err', 'Call-to-action URL must start with / (e.g. /contact), mailto:, or https://.');
+      return;
+    }
+
+    const rawDocs = editing.documents || [];
+    for (const d of rawDocs) {
+      const hasAny = Boolean(d.title.trim() || d.url.trim() || d.caption.trim());
+      if (hasAny && (!d.title.trim() || !isSafeExternalHttpUrl(d.url))) {
+        onNotify(
+          'err',
+          'Each PDF document needs both a title and a valid https:// Drive or PDF link.'
+        );
+        return;
+      }
+    }
+
+    const cleanedDocs: ProjectDocumentLink[] = rawDocs
+      .map((d) => ({
+        title: d.title.trim().slice(0, 140),
+        caption: d.caption.trim().slice(0, 300),
+        type: d.type,
+        url: d.url.trim().slice(0, 500),
+      }))
+      .filter((d) => d.title && d.url)
+      .slice(0, 4);
+
     setSaving(true);
     try {
       await onUpsertProject({
@@ -66,7 +135,20 @@ export function WorkProjectsTab({
           deliverables: editing.outcome.deliverables.map((s) => s.trim()).filter(Boolean),
         },
         relatedJournalSlugs: editing.relatedJournalSlugs.map((s) => s.trim()).filter(Boolean),
+        visualAlt: (editing.visualAlt || '').trim(),
         galleryImages: (editing.galleryImages || []).map((u) => u.trim()).filter(Boolean).slice(0, 2),
+        galleryMeta: (editing.galleryMeta || []).slice(0, 2).map((m) => ({
+          alt: (m?.alt || '').trim(),
+          caption: (m?.caption || '').trim(),
+        })),
+        demoVideoUrl: (editing.demoVideoUrl || '').trim(),
+        demoVideoSecondaryUrl: (editing.demoVideoSecondaryUrl || '').trim(),
+        achievementLabel: (editing.achievementLabel || '').trim(),
+        achievementUrl: (editing.achievementUrl || '').trim(),
+        achievementImageUrl: (editing.achievementImageUrl || '').trim(),
+        documents: cleanedDocs,
+        ctaLabel: (editing.ctaLabel || '').trim(),
+        ctaUrl: (editing.ctaUrl || '').trim(),
       });
       onNotify('ok', `Saved project "${editing.title}".`);
       setEditing(null);
@@ -313,10 +395,11 @@ export function WorkProjectsTab({
                   className={INPUT_CLASS}
                 />
               </div>
-              <div className="sm:col-span-3">
-                <label className={LABEL_CLASS}>Visual Caption</label>
+              <div className="sm:col-span-2">
+                <label className={LABEL_CLASS}>Cover Screenshot Caption</label>
                 <input
                   type="text"
+                  maxLength={300}
                   value={editing.visual.caption}
                   onChange={(e) =>
                     setEditing({
@@ -324,10 +407,22 @@ export function WorkProjectsTab({
                       visual: { ...editing.visual, caption: e.target.value },
                     })
                   }
+                  placeholder="Short editorial caption shown below the cover visual"
                   className={INPUT_CLASS}
                 />
               </div>
-              <div className="flex items-end pb-2">
+              <div className="sm:col-span-2">
+                <label className={LABEL_CLASS}>Cover Alt Text (accessibility)</label>
+                <input
+                  type="text"
+                  maxLength={220}
+                  value={editing.visualAlt || ''}
+                  onChange={(e) => setEditing({ ...editing, visualAlt: e.target.value })}
+                  placeholder="Describe what is visible in the cover screenshot for screen readers"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div className="flex items-end pb-2 sm:col-span-2 lg:col-span-4">
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink)]">
                   <input
                     type="checkbox"
@@ -347,7 +442,7 @@ export function WorkProjectsTab({
                 <div className="sm:col-span-2 lg:col-span-4">
                   <ResolvedImg
                     src={editing.imageUrl}
-                    alt={editing.title || 'Project cover preview'}
+                    alt={editing.visualAlt || editing.title || 'Project cover preview'}
                     className="h-36 w-full max-w-xs rounded-lg border border-[var(--border)] object-cover"
                   />
                 </div>
@@ -357,8 +452,10 @@ export function WorkProjectsTab({
             <ExtraGalleryEditor
               busy={busy}
               images={editing.galleryImages || []}
+              meta={editing.galleryMeta || []}
               assetPrefix={`project-${editing.slug || 'work'}`}
               onChange={(nextImages) => setEditing({ ...editing, galleryImages: nextImages })}
+              onChangeMeta={(nextMeta) => setEditing({ ...editing, galleryMeta: nextMeta })}
               onUploadImage={onUploadImage}
               onNotify={onNotify}
             />
@@ -568,6 +665,335 @@ export function WorkProjectsTab({
                   onChange={(e) => setEditing({ ...editing, githubUrl: e.target.value })}
                   className={INPUT_CLASS}
                 />
+              </div>
+            </div>
+
+            {/* 1. Demo Video Link (Auto-detects Platform) */}
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-4">
+              <div className="flex items-start gap-2.5">
+                <Video className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                    Demo Video Link (Optional)
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--ink-muted)]">
+                    Paste one link and the site handles the platform automatically: YouTube &amp;
+                    Vimeo render a click-to-load embed; LinkedIn, Instagram, or Drive show a clean
+                    preview card that opens in a new tab. Tip: upload to YouTube as{' '}
+                    <strong className="font-medium text-[var(--ink)]">Unlisted</strong> so
+                    recruiters and NGOs never hit a login wall.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={LABEL_CLASS}>Primary Demo Video URL</label>
+                  <input
+                    type="url"
+                    maxLength={500}
+                    value={editing.demoVideoUrl || ''}
+                    onChange={(e) => setEditing({ ...editing, demoVideoUrl: e.target.value })}
+                    placeholder="https://youtu.be/... or https://vimeo.com/... or LinkedIn URL"
+                    className={INPUT_CLASS}
+                  />
+                  {(() => {
+                    const detected = parseDemoVideoUrl(editing.demoVideoUrl);
+                    if (!detected) return null;
+                    return (
+                      <p className="mt-1.5 font-mono text-[11px] text-[var(--accent)]">
+                        Detected: {detected.platform} ·{' '}
+                        {detected.embedType === 'external'
+                          ? `External card ("Watch demo on ${detected.platform}")`
+                          : 'Click-to-load video embed'}
+                        {detected.mayRequireLogin
+                          ? ' — consider an Unlisted YouTube link so unsigned visitors see it'
+                          : ''}
+                      </p>
+                    );
+                  })()}
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>
+                    Optional Secondary Reference Post (e.g. LinkedIn / Instagram)
+                  </label>
+                  <input
+                    type="url"
+                    maxLength={500}
+                    value={editing.demoVideoSecondaryUrl || ''}
+                    onChange={(e) =>
+                      setEditing({ ...editing, demoVideoSecondaryUrl: e.target.value })
+                    }
+                    placeholder="https://www.linkedin.com/posts/..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 2. One Custom Achievement / Milestone Link */}
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-4">
+              <div className="flex items-start gap-2.5">
+                <Award className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                    Custom Achievement / Milestone Link (Optional)
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--ink-muted)]">
+                    Highlight one meaningful milestone—e.g. &ldquo;Featured by XYZ NGO&rdquo;,
+                    &ldquo;Certificate&rdquo;, or a published article. Stays hidden when left blank.
+                    External HTTPS links only.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <label className={LABEL_CLASS}>Achievement Label</label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={editing.achievementLabel || ''}
+                    onChange={(e) => setEditing({ ...editing, achievementLabel: e.target.value })}
+                    placeholder="e.g. Featured by XYZ NGO or Certificate"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Achievement / Proof URL</label>
+                  <input
+                    type="url"
+                    maxLength={500}
+                    value={editing.achievementUrl || ''}
+                    onChange={(e) => setEditing({ ...editing, achievementUrl: e.target.value })}
+                    placeholder="https://..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>
+                    Optional Image Link (HTTPS URL only — no file upload)
+                  </label>
+                  <input
+                    type="url"
+                    maxLength={1000}
+                    value={editing.achievementImageUrl || ''}
+                    onChange={(e) =>
+                      setEditing({ ...editing, achievementImageUrl: e.target.value })
+                    }
+                    placeholder="https://.../certificate-or-badge.jpg"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              {isSafeExternalHttpUrl(editing.achievementImageUrl) && (
+                <div>
+                  <img
+                    src={editing.achievementImageUrl}
+                    alt={editing.achievementLabel || 'Achievement preview'}
+                    referrerPolicy="no-referrer"
+                    className="h-24 w-auto max-w-xs rounded-lg border border-[var(--border)] object-cover"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* 3. PDFs from Drive (up to 4 documents) */}
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <FileText className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                      PDFs &amp; Documents from Drive (Optional — up to 4)
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--ink-muted)]">
+                      Link presentations, reports, documentation, or design decks hosted on Google
+                      Drive. Each renders as a reliable PDF card that opens in a new tab.
+                    </p>
+                  </div>
+                </div>
+                {(editing.documents || []).length < 4 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditing({
+                        ...editing,
+                        documents: [
+                          ...(editing.documents || []),
+                          {
+                            title: '',
+                            caption: '',
+                            type: 'Presentation',
+                            url: '',
+                          },
+                        ],
+                      })
+                    }
+                    className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add PDF Document</span>
+                  </button>
+                )}
+              </div>
+
+              {(editing.documents || []).length > 0 && (
+                <div className="space-y-3">
+                  {(editing.documents || []).map((docItem, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3.5 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                          Document {idx + 1} of 4
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditing({
+                              ...editing,
+                              documents: (editing.documents || []).filter((_, i) => i !== idx),
+                            })
+                          }
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--warning)] hover:underline"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="sm:col-span-2">
+                          <label className={LABEL_CLASS}>Document Title *</label>
+                          <input
+                            type="text"
+                            maxLength={140}
+                            value={docItem.title}
+                            onChange={(e) => {
+                              const next = [...(editing.documents || [])];
+                              next[idx] = { ...next[idx], title: e.target.value };
+                              setEditing({ ...editing, documents: next });
+                            }}
+                            placeholder="e.g. Architecture Overview & Pitch Deck"
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                        <div>
+                          <label className={LABEL_CLASS}>Document Type</label>
+                          <select
+                            value={docItem.type}
+                            onChange={(e) => {
+                              const next = [...(editing.documents || [])];
+                              next[idx] = {
+                                ...next[idx],
+                                type: e.target.value as ProjectDocumentType,
+                              };
+                              setEditing({ ...editing, documents: next });
+                            }}
+                            className={INPUT_CLASS}
+                          >
+                            {PROJECT_DOCUMENT_TYPES.map((t) => (
+                              <option key={t} value={t}>
+                                {t}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className={LABEL_CLASS}>Short Caption</label>
+                          <input
+                            type="text"
+                            maxLength={300}
+                            value={docItem.caption}
+                            onChange={(e) => {
+                              const next = [...(editing.documents || [])];
+                              next[idx] = { ...next[idx], caption: e.target.value };
+                              setEditing({ ...editing, documents: next });
+                            }}
+                            placeholder="e.g. 12-slide summary of system design, field findings, and roadmap"
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className={LABEL_CLASS}>Google Drive / PDF Link *</label>
+                          <input
+                            type="url"
+                            maxLength={500}
+                            value={docItem.url}
+                            onChange={(e) => {
+                              const next = [...(editing.documents || [])];
+                              next[idx] = { ...next[idx], url: e.target.value };
+                              setEditing({ ...editing, documents: next });
+                            }}
+                            placeholder="https://drive.google.com/file/d/.../view"
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 4. Call-to-Action Button */}
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex items-start gap-2.5">
+                  <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                      Project Call-to-Action Button (Optional)
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--ink-muted)]">
+                      Invite NGOs, partners, recruiters, or collaborators to take the next step—e.g.
+                      &ldquo;Partner with this product&rdquo; linking to{' '}
+                      <code className="font-mono text-[11px]">/contact</code> or your email.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditing({
+                      ...editing,
+                      ctaLabel: editing.ctaLabel?.trim() || 'Partner with this product',
+                      ctaUrl: '/contact',
+                    })
+                  }
+                  className="inline-flex min-h-8 items-center rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+                >
+                  Use /contact
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={LABEL_CLASS}>Button Label</label>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    value={editing.ctaLabel || ''}
+                    onChange={(e) => setEditing({ ...editing, ctaLabel: e.target.value })}
+                    placeholder="e.g. Partner with this product"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Destination URL (/contact, mailto:, or https://)</label>
+                  <input
+                    type="text"
+                    maxLength={400}
+                    value={editing.ctaUrl || ''}
+                    onChange={(e) => setEditing({ ...editing, ctaUrl: e.target.value })}
+                    placeholder="/contact or mailto:you@example.com or https://..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
               </div>
             </div>
           </div>

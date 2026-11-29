@@ -3,9 +3,22 @@ import { ChevronLeft, ChevronRight, Expand, X } from 'lucide-react';
 import { EditorialVisual } from './EditorialVisual';
 import { ResolvedImg } from './ResolvedImg';
 
+interface CollagePhotoMeta {
+  alt?: string;
+  caption?: string;
+}
+
+interface CollagePhotoItem {
+  url: string;
+  alt: string;
+  caption: string;
+}
+
 interface PhotoCollageProps {
   primaryImage?: string;
+  primaryAlt?: string;
   galleryImages?: string[];
+  galleryMeta?: CollagePhotoMeta[];
   title: string;
   caption?: string;
   fallbackVariant?: 'portrait-placeholder' | 'project' | 'sketch-study' | 'editorial-frame';
@@ -18,7 +31,9 @@ interface PhotoCollageProps {
 
 export function PhotoCollage({
   primaryImage,
+  primaryAlt,
   galleryImages = [],
+  galleryMeta = [],
   title,
   caption,
   fallbackVariant = 'editorial-frame',
@@ -30,19 +45,32 @@ export function PhotoCollage({
 }: PhotoCollageProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const photos = useMemo(() => {
-    const list: string[] = [];
+  const photos = useMemo<CollagePhotoItem[]>(() => {
+    const list: CollagePhotoItem[] = [];
+    const seen = new Set<string>();
     const main = (primaryImage || '').trim();
-    if (main) list.push(main);
-    for (const extra of galleryImages) {
-      const cleaned = (extra || '').trim();
-      if (cleaned && !list.includes(cleaned)) {
-        list.push(cleaned);
-      }
-      if (list.length >= 3) break;
+    if (main) {
+      seen.add(main);
+      list.push({
+        url: main,
+        alt: primaryAlt?.trim() || title,
+        caption: caption?.trim() || '',
+      });
     }
+    galleryImages.forEach((extra, idx) => {
+      const cleaned = (extra || '').trim();
+      if (cleaned && !seen.has(cleaned) && list.length < 3) {
+        seen.add(cleaned);
+        const meta = galleryMeta[idx];
+        list.push({
+          url: cleaned,
+          alt: meta?.alt?.trim() || `${title} — photo ${list.length + 1}`,
+          caption: meta?.caption?.trim() || '',
+        });
+      }
+    });
     return list;
-  }, [primaryImage, galleryImages]);
+  }, [primaryImage, primaryAlt, galleryImages, galleryMeta, title, caption]);
 
   useEffect(() => {
     if (lightboxIndex === null) return;
@@ -68,6 +96,7 @@ export function PhotoCollage({
         variant={fallbackVariant}
         tone={fallbackTone}
         title={title}
+        alt={primaryAlt}
         caption={caption}
         badgeLabel={badgeLabel}
         priority={priority}
@@ -98,9 +127,10 @@ export function PhotoCollage({
             variant={fallbackVariant}
             tone={fallbackTone}
             title={title}
-            caption={caption}
+            alt={photos[0].alt}
+            caption={photos[0].caption || caption}
             badgeLabel={badgeLabel}
-            imageUrl={photos[0]}
+            imageUrl={photos[0].url}
             priority={priority}
             hideTitle={hideTitle}
             className={className}
@@ -116,7 +146,7 @@ export function PhotoCollage({
             photos={photos}
             index={lightboxIndex}
             title={title}
-            caption={caption}
+            fallbackCaption={caption}
             onClose={() => setLightboxIndex(null)}
             onChangeIndex={setLightboxIndex}
           />
@@ -134,17 +164,22 @@ export function PhotoCollage({
             <button
               type="button"
               onClick={() => setLightboxIndex(0)}
-              aria-label={`Inspect primary photo of ${title}`}
+              aria-label={`Inspect ${photos[0].alt}`}
               className="group relative overflow-hidden bg-[var(--surface-subtle)] sm:col-span-7 aspect-[16/10] sm:aspect-auto sm:h-[380px] lg:h-[430px] focus:outline-none"
             >
               <ResolvedImg
-                src={photos[0]}
-                alt={title}
+                src={photos[0].url}
+                alt={photos[0].alt}
                 loading={priority ? 'eager' : 'lazy'}
                 decoding="async"
                 className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
               />
-              <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
+              {photos[0].caption && (
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3.5 pt-8 pb-3 text-left text-xs leading-snug text-white">
+                  {photos[0].caption}
+                </span>
+              )}
+              <span className="pointer-events-none absolute top-3 right-3 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
                 <Expand className="h-3 w-3" aria-hidden="true" />
                 <span>View</span>
               </span>
@@ -153,17 +188,22 @@ export function PhotoCollage({
             <button
               type="button"
               onClick={() => setLightboxIndex(1)}
-              aria-label={`Inspect second photo of ${title}`}
+              aria-label={`Inspect ${photos[1].alt}`}
               className="group relative overflow-hidden bg-[var(--surface-subtle)] sm:col-span-5 aspect-[4/3] sm:aspect-auto sm:h-[380px] lg:h-[430px] focus:outline-none"
             >
               <ResolvedImg
-                src={photos[1]}
-                alt={`${title} — photo 2`}
+                src={photos[1].url}
+                alt={photos[1].alt}
                 loading="lazy"
                 decoding="async"
                 className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
               />
-              <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
+              {photos[1].caption && (
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3.5 pt-8 pb-3 text-left text-xs leading-snug text-white">
+                  {photos[1].caption}
+                </span>
+              )}
+              <span className="pointer-events-none absolute top-3 right-3 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
                 <Expand className="h-3 w-3" aria-hidden="true" />
                 <span>View</span>
               </span>
@@ -175,17 +215,22 @@ export function PhotoCollage({
             <button
               type="button"
               onClick={() => setLightboxIndex(0)}
-              aria-label={`Inspect primary photo of ${title}`}
+              aria-label={`Inspect ${photos[0].alt}`}
               className="group relative overflow-hidden bg-[var(--surface-subtle)] md:col-span-7 aspect-[16/10] md:aspect-auto md:h-[440px] lg:h-[480px] focus:outline-none"
             >
               <ResolvedImg
-                src={photos[0]}
-                alt={title}
+                src={photos[0].url}
+                alt={photos[0].alt}
                 loading={priority ? 'eager' : 'lazy'}
                 decoding="async"
                 className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
               />
-              <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
+              {photos[0].caption && (
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3.5 pt-8 pb-3 text-left text-xs leading-snug text-white">
+                  {photos[0].caption}
+                </span>
+              )}
+              <span className="pointer-events-none absolute top-3 right-3 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
                 <Expand className="h-3 w-3" aria-hidden="true" />
                 <span>1 / 3</span>
               </span>
@@ -196,17 +241,22 @@ export function PhotoCollage({
               <button
                 type="button"
                 onClick={() => setLightboxIndex(1)}
-                aria-label={`Inspect second photo of ${title}`}
+                aria-label={`Inspect ${photos[1].alt}`}
                 className="group relative overflow-hidden bg-[var(--surface-subtle)] aspect-[4/3] md:aspect-auto md:h-full focus:outline-none"
               >
                 <ResolvedImg
-                  src={photos[1]}
-                  alt={`${title} — photo 2`}
+                  src={photos[1].url}
+                  alt={photos[1].alt}
                   loading="lazy"
                   decoding="async"
                   className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                 />
-                <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-medium text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
+                {photos[1].caption && (
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3 pt-7 pb-2.5 text-left text-[11px] leading-snug text-white line-clamp-2">
+                    {photos[1].caption}
+                  </span>
+                )}
+                <span className="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-medium text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
                   <Expand className="h-2.5 w-2.5" aria-hidden="true" />
                   <span>2 / 3</span>
                 </span>
@@ -215,17 +265,22 @@ export function PhotoCollage({
               <button
                 type="button"
                 onClick={() => setLightboxIndex(2)}
-                aria-label={`Inspect third photo of ${title}`}
+                aria-label={`Inspect ${photos[2].alt}`}
                 className="group relative overflow-hidden bg-[var(--surface-subtle)] aspect-[4/3] md:aspect-auto md:h-full focus:outline-none"
               >
                 <ResolvedImg
-                  src={photos[2]}
-                  alt={`${title} — photo 3`}
+                  src={photos[2].url}
+                  alt={photos[2].alt}
                   loading="lazy"
                   decoding="async"
                   className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                 />
-                <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-medium text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
+                {photos[2].caption && (
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3 pt-7 pb-2.5 text-left text-[11px] leading-snug text-white line-clamp-2">
+                    {photos[2].caption}
+                  </span>
+                )}
+                <span className="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-medium text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
                   <Expand className="h-2.5 w-2.5" aria-hidden="true" />
                   <span>3 / 3</span>
                 </span>
@@ -249,7 +304,7 @@ export function PhotoCollage({
           photos={photos}
           index={lightboxIndex}
           title={title}
-          caption={caption}
+          fallbackCaption={caption}
           onClose={() => setLightboxIndex(null)}
           onChangeIndex={setLightboxIndex}
         />
@@ -262,19 +317,20 @@ function CollageLightbox({
   photos,
   index,
   title,
-  caption,
+  fallbackCaption,
   onClose,
   onChangeIndex,
 }: {
-  photos: string[];
+  photos: CollagePhotoItem[];
   index: number;
   title: string;
-  caption?: string;
+  fallbackCaption?: string;
   onClose: () => void;
   onChangeIndex: (next: number) => void;
 }) {
   const hasMultiple = photos.length > 1;
-  const currentUrl = photos[index] || photos[0];
+  const current = photos[index] || photos[0];
+  const activeCaption = current.caption || (index === 0 ? fallbackCaption : '');
 
   return (
     <div
@@ -321,8 +377,8 @@ function CollageLightbox({
           )}
 
           <ResolvedImg
-            src={currentUrl}
-            alt={`${title} — photo ${index + 1}`}
+            src={current.url}
+            alt={current.alt}
             className="max-h-[66dvh] w-full rounded-xl object-contain bg-black/5"
           />
 
@@ -340,26 +396,26 @@ function CollageLightbox({
 
         {hasMultiple && (
           <div className="mt-4 flex items-center justify-center gap-2">
-            {photos.map((url, idx) => (
+            {photos.map((photo, idx) => (
               <button
-                key={`${url}-${idx}`}
+                key={`${photo.url}-${idx}`}
                 type="button"
                 onClick={() => onChangeIndex(idx)}
-                aria-label={`View photo ${idx + 1}`}
+                aria-label={`View photo ${idx + 1}: ${photo.alt}`}
                 className={`h-12 w-16 overflow-hidden rounded-lg border-2 transition-opacity ${
                   idx === index
                     ? 'border-[var(--accent)] opacity-100'
                     : 'border-transparent opacity-55 hover:opacity-85'
                 }`}
               >
-                <ResolvedImg src={url} alt="" className="h-full w-full object-cover" />
+                <ResolvedImg src={photo.url} alt="" className="h-full w-full object-cover" />
               </button>
             ))}
           </div>
         )}
 
-        {caption && (
-          <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">{caption}</p>
+        {activeCaption && (
+          <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">{activeCaption}</p>
         )}
       </div>
     </div>

@@ -1,5 +1,10 @@
 User-agent: *
 Allow: /
+Allow: /blog
+Allow: /work
+Allow: /journal
+Allow: /hiking
 Disallow: /admin
 
 Sitemap: /sitemap.xml
+

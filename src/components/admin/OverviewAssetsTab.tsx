@@ -23,6 +23,8 @@ interface OverviewAssetsTabProps {
   busy: boolean;
   publishedProjectCount: number;
   totalProjectCount: number;
+  publishedBlogCount: number;
+  totalBlogCount: number;
   publishedJournalCount: number;
   totalJournalCount: number;
   publishedHikingCount: number;
@@ -54,6 +56,8 @@ export function OverviewAssetsTab({
   busy,
   publishedProjectCount,
   totalProjectCount,
+  publishedBlogCount,
+  totalBlogCount,
   publishedJournalCount,
   totalJournalCount,
   publishedHikingCount,
@@ -132,6 +136,22 @@ export function OverviewAssetsTab({
           </p>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
             {totalProjectCount} total in CMS
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('blog')}
+          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--border-strong)]"
+        >
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+            Blog Articles
+          </p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--ink)]">
+            {publishedBlogCount}
+          </p>
+          <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+            {totalBlogCount} total in SEO CMS
           </p>
         </button>
 

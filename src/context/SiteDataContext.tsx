@@ -64,6 +64,16 @@ import {
   type BookEntry,
   type BookReadingStatus,
 } from '../content/books';
+import {
+  DEFAULT_BLOG_POSTS,
+  estimateReadingTimeMinutes,
+  slugifyBlogText,
+  type BlogPost,
+  type BlogReferenceLink,
+  type BlogSection,
+} from '../content/blog';
+
+export type LiveBlogPost = BlogPost;
 
 export interface LiveSiteSettings {
   ownerName: string;
@@ -261,6 +271,22 @@ function buildDefaultBooks(): LiveBookEntry[] {
     ...b,
     visibility: 'public',
   }));
+}
+
+function buildDefaultBlogPosts(): LiveBlogPost[] {
+  return DEFAULT_BLOG_POSTS.map((post) => ({
+    ...post,
+    readingTimeMinutes: post.readingTimeMinutes || estimateReadingTimeMinutes(post),
+  }));
+}
+
+function sortBlogPostsByDateDesc(items: LiveBlogPost[]): LiveBlogPost[] {
+  return [...items].sort((a, b) => {
+    const aKey = a.publishedDate || a.updatedDate || '';
+    const bKey = b.publishedDate || b.updatedDate || '';
+    if (bKey !== aKey) return bKey.localeCompare(aKey);
+    return a.title.localeCompare(b.title);
+  });
 }
 
 function mapSiteSettingsDoc(d: DocumentData): LiveSiteSettings {
@@ -553,6 +579,79 @@ function mapBookDoc(id: string, d: DocumentData): LiveBookEntry {
   };
 }
 
+function mapBlogPostDoc(id: string, d: DocumentData): LiveBlogPost {
+  const sections: BlogSection[] = Array.isArray(d.sections)
+    ? d.sections
+        .slice(0, 30)
+        .map((sec: Record<string, unknown>, idx: number) => {
+          const heading = typeof sec?.heading === 'string' ? sec.heading : '';
+          const rawId = typeof sec?.id === 'string' && sec.id.trim() ? sec.id : slugifyBlogText(heading);
+          return {
+            id: rawId || `section-${idx + 1}`,
+            headingLevel: sec?.headingLevel === 'h3' ? 'h3' : 'h2',
+            heading,
+            body: typeof sec?.body === 'string' ? sec.body : '',
+            imageUrl: typeof sec?.imageUrl === 'string' ? sec.imageUrl : '',
+            imageAlt: typeof sec?.imageAlt === 'string' ? sec.imageAlt : '',
+            imageCaption: typeof sec?.imageCaption === 'string' ? sec.imageCaption : '',
+          };
+        })
+    : [];
+
+  const references: BlogReferenceLink[] = Array.isArray(d.references)
+    ? d.references
+        .slice(0, 12)
+        .map((ref: Record<string, unknown>) => ({
+          title: typeof ref?.title === 'string' ? ref.title : '',
+          url: typeof ref?.url === 'string' ? ref.url : '',
+          note: typeof ref?.note === 'string' ? ref.note : '',
+        }))
+        .filter((ref) => ref.title && ref.url)
+    : [];
+
+  const mapped: LiveBlogPost = {
+    slug: String(d.slug || id),
+    title: String(d.title || ''),
+    seoTitle: typeof d.seoTitle === 'string' ? d.seoTitle : '',
+    metaDescription: typeof d.metaDescription === 'string' ? d.metaDescription : '',
+    focusKeyword: typeof d.focusKeyword === 'string' ? d.focusKeyword : '',
+    secondaryKeywords: Array.isArray(d.secondaryKeywords)
+      ? d.secondaryKeywords.map(String).filter(Boolean).slice(0, 12)
+      : [],
+    featuredImageUrl: typeof d.featuredImageUrl === 'string' ? d.featuredImageUrl : '',
+    featuredImageAlt: typeof d.featuredImageAlt === 'string' ? d.featuredImageAlt : '',
+    featuredImageCaption: typeof d.featuredImageCaption === 'string' ? d.featuredImageCaption : '',
+    author: typeof d.author === 'string' && d.author.trim() ? d.author : SITE_CONFIG.ownerName,
+    authorBio: typeof d.authorBio === 'string' ? d.authorBio : '',
+    publishedDate: typeof d.publishedDate === 'string' ? d.publishedDate : '',
+    updatedDate: typeof d.updatedDate === 'string' ? d.updatedDate : '',
+    category: typeof d.category === 'string' && d.category.trim() ? d.category : 'General',
+    tags: Array.isArray(d.tags) ? d.tags.map(String).filter(Boolean).slice(0, 15) : [],
+    introduction: typeof d.introduction === 'string' ? d.introduction : '',
+    sections,
+    conclusionHeading:
+      typeof d.conclusionHeading === 'string' && d.conclusionHeading.trim()
+        ? d.conclusionHeading
+        : 'Key Takeaways & Conclusion',
+    conclusion: typeof d.conclusion === 'string' ? d.conclusion : '',
+    relatedSlugs: Array.isArray(d.relatedSlugs)
+      ? d.relatedSlugs.map(String).filter(Boolean).slice(0, 8)
+      : [],
+    references,
+    featured: Boolean(d.featured),
+    status: d.status === 'draft' ? 'draft' : 'published',
+    readingTimeMinutes:
+      typeof d.readingTimeMinutes === 'number' && d.readingTimeMinutes >= 1
+        ? d.readingTimeMinutes
+        : undefined,
+  };
+
+  if (!mapped.readingTimeMinutes) {
+    mapped.readingTimeMinutes = estimateReadingTimeMinutes(mapped);
+  }
+  return mapped;
+}
+
 interface SiteDataContextValue {
   authReady: boolean;
   user: User | null;
@@ -568,6 +667,7 @@ interface SiteDataContextValue {
   externalMedia: LiveExternalMedia[];
   hikingEntries: LiveHikingEntry[];
   books: LiveBookEntry[];
+  blogPosts: LiveBlogPost[];
   contactMessages: ContactEnquiryRecord[];
 
   hasFirestoreSettings: boolean;
@@ -577,6 +677,7 @@ interface SiteDataContextValue {
   firestoreMediaCount: number;
   firestoreHikingCount: number;
   firestoreBookCount: number;
+  firestoreBlogCount: number;
 
   seedDefaultsToFirestore: () => Promise<void>;
   saveSiteSettings: (settings: LiveSiteSettings) => Promise<void>;
@@ -592,6 +693,8 @@ interface SiteDataContextValue {
   deleteHikingEntry: (slug: string) => Promise<void>;
   upsertBook: (book: LiveBookEntry) => Promise<void>;
   deleteBook: (id: string) => Promise<void>;
+  upsertBlogPost: (post: LiveBlogPost) => Promise<void>;
+  deleteBlogPost: (slug: string) => Promise<void>;
   submitContactToFirestore: (payload: {
     name: string;
     email: string;
@@ -627,6 +730,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     useState<LiveExternalMedia[]>(buildDefaultExternalMedia);
   const [hikingEntries, setHikingEntries] = useState<LiveHikingEntry[]>(buildDefaultHiking);
   const [books, setBooks] = useState<LiveBookEntry[]>(buildDefaultBooks);
+  const [blogPosts, setBlogPosts] = useState<LiveBlogPost[]>(buildDefaultBlogPosts);
   const [contactMessages, setContactMessages] = useState<ContactEnquiryRecord[]>([]);
 
   const [hasFirestoreSettings, setHasFirestoreSettings] = useState(false);
@@ -636,6 +740,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   const [firestoreMediaCount, setFirestoreMediaCount] = useState(0);
   const [firestoreHikingCount, setFirestoreHikingCount] = useState(0);
   const [firestoreBookCount, setFirestoreBookCount] = useState(0);
+  const [firestoreBlogCount, setFirestoreBlogCount] = useState(0);
 
   const isAdmin = Boolean(
     user && user.email === OWNER_ADMIN_EMAIL && user.emailVerified === true
@@ -667,8 +772,18 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
         getDocs(query(collection(db, 'externalMedia'), where('visibility', '==', 'public'))),
         getDocs(query(collection(db, 'hiking'), where('status', '==', 'published'))),
         getDocs(query(collection(db, 'books'), where('visibility', '==', 'public'))),
+        getDocs(query(collection(db, 'blogPosts'), where('status', '==', 'published'))),
       ]).then(
-        ([settingsRes, projectsRes, journalRes, milestonesRes, mediaRes, hikingRes, booksRes]) => {
+        ([
+          settingsRes,
+          projectsRes,
+          journalRes,
+          milestonesRes,
+          mediaRes,
+          hikingRes,
+          booksRes,
+          blogRes,
+        ]) => {
           if (cancelled) return;
 
           if (settingsRes.status === 'fulfilled' && settingsRes.value.exists()) {
@@ -741,6 +856,16 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
                 : snap.docs
                     .map((d) => mapBookDoc(d.id, d.data()))
                     .sort((a, b) => a.sortOrder - b.sortOrder)
+            );
+          }
+
+          if (blogRes.status === 'fulfilled') {
+            const snap = blogRes.value;
+            setFirestoreBlogCount(snap.size);
+            setBlogPosts(
+              snap.empty
+                ? buildDefaultBlogPosts()
+                : sortBlogPostsByDateDesc(snap.docs.map((d) => mapBlogPostDoc(d.id, d.data())))
             );
           }
         }
@@ -844,6 +969,19 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
           );
         },
         (error) => console.warn('Books snapshot warning:', error.message)
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'blogPosts')),
+        (snap) => {
+          setFirestoreBlogCount(snap.size);
+          setBlogPosts(
+            sortBlogPostsByDateDesc(snap.docs.map((d) => mapBlogPostDoc(d.id, d.data())))
+          );
+        },
+        (error) => console.warn('BlogPosts snapshot warning:', error.message)
       )
     );
 
@@ -1263,6 +1401,143 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const pingSitemapInvalidation = useCallback(async () => {
+    try {
+      const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
+      if (!token) return;
+      await fetch('/api/sitemap/invalidate', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    } catch {
+      // Non-blocking best-effort cache invalidation (static deploys rely on TTL / rebuild)
+    }
+  }, []);
+
+  const upsertBlogPost = useCallback(
+    async (post: LiveBlogPost) => {
+      const rawSlug = slugifyBlogText(post.slug || post.title);
+      const cleanSlug =
+        rawSlug.length >= 2 ? rawSlug : `post-${Date.now().toString().slice(-6)}`;
+      const cleanTitle = (post.title || '').trim().slice(0, 200);
+      const todayIso = new Date().toISOString().slice(0, 10);
+
+      const payload: Record<string, unknown> = {
+        slug: cleanSlug,
+        title: cleanTitle.length >= 2 ? cleanTitle : 'Untitled Article',
+        status: post.status === 'draft' ? 'draft' : 'published',
+        featured: Boolean(post.featured),
+        updatedAt: serverTimestamp(),
+      };
+
+      const setOptStr = (key: string, val: string | undefined, max: number) => {
+        const cleaned = (val || '').trim().slice(0, max);
+        if (cleaned) payload[key] = cleaned;
+      };
+
+      const setOptList = (key: string, arr: string[] | undefined, maxItems: number, maxLen = 80) => {
+        const cleaned = Array.from(
+          new Set(
+            (arr || [])
+              .map((item) => String(item || '').trim().slice(0, maxLen))
+              .filter(Boolean)
+          )
+        ).slice(0, maxItems);
+        if (cleaned.length > 0) payload[key] = cleaned;
+      };
+
+      setOptStr('seoTitle', post.seoTitle, 160);
+      setOptStr('metaDescription', post.metaDescription, 320);
+      setOptStr('focusKeyword', post.focusKeyword, 120);
+      setOptList('secondaryKeywords', post.secondaryKeywords, 12, 80);
+      setOptStr('featuredImageUrl', post.featuredImageUrl, 1000);
+      setOptStr('featuredImageAlt', post.featuredImageAlt, 240);
+      setOptStr('featuredImageCaption', post.featuredImageCaption, 300);
+      setOptStr('author', post.author || SITE_CONFIG.ownerName, 120);
+      setOptStr('authorBio', post.authorBio, 400);
+      setOptStr('publishedDate', post.publishedDate || todayIso, 40);
+      setOptStr('updatedDate', post.updatedDate || todayIso, 40);
+      setOptStr('category', post.category || 'General', 80);
+      setOptList('tags', post.tags, 15, 60);
+      setOptStr('introduction', post.introduction, 3000);
+
+      const cleanedSections = (post.sections || [])
+        .map((sec, idx) => {
+          const heading = (sec.heading || '').trim().slice(0, 180);
+          const body = (sec.body || '').trim().slice(0, 4000);
+          const imageUrl = (sec.imageUrl || '').trim().slice(0, 1000);
+          const imageAlt = (sec.imageAlt || '').trim().slice(0, 240);
+          const imageCaption = (sec.imageCaption || '').trim().slice(0, 300);
+          const sectionObj: Record<string, string> = {
+            id: slugifyBlogText(sec.id || heading) || `section-${idx + 1}`,
+            headingLevel: sec.headingLevel === 'h3' ? 'h3' : 'h2',
+            heading,
+            body,
+          };
+          if (imageUrl) sectionObj.imageUrl = imageUrl;
+          if (imageAlt) sectionObj.imageAlt = imageAlt;
+          if (imageCaption) sectionObj.imageCaption = imageCaption;
+          return sectionObj;
+        })
+        .filter((s) => s.heading || s.body || s.imageUrl)
+        .slice(0, 30);
+      if (cleanedSections.length > 0) {
+        payload.sections = cleanedSections;
+      }
+
+      setOptStr('conclusionHeading', post.conclusionHeading, 160);
+      setOptStr('conclusion', post.conclusion, 3000);
+      setOptList(
+        'relatedSlugs',
+        (post.relatedSlugs || []).filter((s) => s !== cleanSlug),
+        8,
+        128
+      );
+
+      const cleanedRefs = (post.references || [])
+        .map((ref) => {
+          const item: Record<string, string> = {
+            title: (ref.title || '').trim().slice(0, 160),
+            url: (ref.url || '').trim().slice(0, 500),
+          };
+          const note = (ref.note || '').trim().slice(0, 240);
+          if (note) item.note = note;
+          return item;
+        })
+        .filter((ref) => ref.title && ref.url)
+        .slice(0, 12);
+      if (cleanedRefs.length > 0) {
+        payload.references = cleanedRefs;
+      }
+
+      const readingMins =
+        typeof post.readingTimeMinutes === 'number' && post.readingTimeMinutes >= 1
+          ? Math.min(180, Math.round(post.readingTimeMinutes))
+          : estimateReadingTimeMinutes(post);
+      payload.readingTimeMinutes = readingMins;
+
+      try {
+        await setDoc(doc(db, 'blogPosts', cleanSlug), payload);
+        void pingSitemapInvalidation();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `blogPosts/${cleanSlug}`);
+      }
+    },
+    [pingSitemapInvalidation]
+  );
+
+  const deleteBlogPost = useCallback(
+    async (slug: string) => {
+      try {
+        await deleteDoc(doc(db, 'blogPosts', slug));
+        void pingSitemapInvalidation();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `blogPosts/${slug}`);
+      }
+    },
+    [pingSitemapInvalidation]
+  );
+
   const submitContactToFirestore = useCallback(
     async (payload: { name: string; email: string; enquiryType: string; message: string }) => {
       try {
@@ -1452,7 +1727,38 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
           });
         }
       }
+      if (firestoreBlogCount === 0) {
+        for (const post of buildDefaultBlogPosts()) {
+          batch.set(doc(db, 'blogPosts', post.slug), {
+            slug: post.slug,
+            title: post.title,
+            seoTitle: post.seoTitle,
+            metaDescription: post.metaDescription,
+            focusKeyword: post.focusKeyword,
+            secondaryKeywords: post.secondaryKeywords,
+            featuredImageAlt: post.featuredImageAlt,
+            featuredImageCaption: post.featuredImageCaption || '',
+            author: post.author,
+            authorBio: post.authorBio || '',
+            publishedDate: post.publishedDate,
+            updatedDate: post.updatedDate,
+            category: post.category,
+            tags: post.tags,
+            introduction: post.introduction,
+            sections: post.sections,
+            conclusionHeading: post.conclusionHeading,
+            conclusion: post.conclusion,
+            relatedSlugs: post.relatedSlugs,
+            references: post.references,
+            featured: post.featured,
+            status: post.status,
+            readingTimeMinutes: estimateReadingTimeMinutes(post),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
       await batch.commit();
+      void pingSitemapInvalidation();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'seedDefaultsBatch');
     }
@@ -1464,6 +1770,8 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     firestoreMediaCount,
     firestoreHikingCount,
     firestoreBookCount,
+    firestoreBlogCount,
+    pingSitemapInvalidation,
   ]);
 
   const contextValue = useMemo<SiteDataContextValue>(
@@ -1481,6 +1789,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       externalMedia,
       hikingEntries,
       books,
+      blogPosts,
       contactMessages,
       hasFirestoreSettings,
       firestoreProjectCount,
@@ -1489,6 +1798,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       firestoreMediaCount,
       firestoreHikingCount,
       firestoreBookCount,
+      firestoreBlogCount,
       seedDefaultsToFirestore,
       saveSiteSettings,
       upsertProject,
@@ -1503,6 +1813,8 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       deleteHikingEntry,
       upsertBook,
       deleteBook,
+      upsertBlogPost,
+      deleteBlogPost,
       submitContactToFirestore,
       updateContactStatus,
       deleteContactMessage,
@@ -1521,6 +1833,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       externalMedia,
       hikingEntries,
       books,
+      blogPosts,
       contactMessages,
       hasFirestoreSettings,
       firestoreProjectCount,
@@ -1529,6 +1842,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       firestoreMediaCount,
       firestoreHikingCount,
       firestoreBookCount,
+      firestoreBlogCount,
       seedDefaultsToFirestore,
       saveSiteSettings,
       upsertProject,
@@ -1543,6 +1857,8 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       deleteHikingEntry,
       upsertBook,
       deleteBook,
+      upsertBlogPost,
+      deleteBlogPost,
       submitContactToFirestore,
       updateContactStatus,
       deleteContactMessage,

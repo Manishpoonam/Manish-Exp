@@ -4,14 +4,45 @@ import { motion, useReducedMotion } from 'motion/react';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 
+export interface MainLayoutSeoMeta {
+  ogType?: 'website' | 'article';
+  keywords?: string[];
+  author?: string;
+  image?: string;
+  imageAlt?: string;
+  publishedTime?: string;
+  modifiedTime?: string;
+  section?: string;
+  tags?: string[];
+}
+
 interface MainLayoutProps {
   title: string;
   description: string;
+  seo?: MainLayoutSeoMeta;
   structuredData?: Record<string, unknown>;
   children: React.ReactNode;
 }
 
-export function MainLayout({ title, description, structuredData, children }: MainLayoutProps) {
+function upsertMetaTag(attr: 'name' | 'property', key: string, content: string | undefined) {
+  const selector = `meta[${attr}="${key}"]`;
+  const existing = document.querySelector(selector);
+  if (!content || !content.trim()) {
+    if (existing && existing.getAttribute('data-dynamic-seo') === 'true') {
+      existing.remove();
+    }
+    return;
+  }
+  const el = existing || document.createElement('meta');
+  if (!existing) {
+    el.setAttribute(attr, key);
+    el.setAttribute('data-dynamic-seo', 'true');
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content.trim());
+}
+
+export function MainLayout({ title, description, seo, structuredData, children }: MainLayoutProps) {
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
 
@@ -27,8 +58,49 @@ export function MainLayout({ title, description, structuredData, children }: Mai
     setMeta('meta[name="description"]', description);
     setMeta('meta[property="og:title"]', title);
     setMeta('meta[property="og:description"]', description);
+    setMeta('meta[property="og:type"]', seo?.ogType || 'website');
     setMeta('meta[name="twitter:title"]', title);
     setMeta('meta[name="twitter:description"]', description);
+
+    upsertMetaTag(
+      'name',
+      'keywords',
+      seo?.keywords && seo.keywords.length > 0 ? seo.keywords.join(', ') : undefined
+    );
+    upsertMetaTag('name', 'author', seo?.author);
+
+    const resolvedImage =
+      seo?.image && /^https?:\/\//i.test(seo.image)
+        ? seo.image
+        : seo?.image && seo.image.startsWith('/')
+          ? `${window.location.origin}${seo.image}`
+          : undefined;
+
+    upsertMetaTag('property', 'og:image', resolvedImage);
+    upsertMetaTag('property', 'og:image:alt', resolvedImage ? seo?.imageAlt : undefined);
+    upsertMetaTag('name', 'twitter:image', resolvedImage);
+    upsertMetaTag('name', 'twitter:image:alt', resolvedImage ? seo?.imageAlt : undefined);
+
+    upsertMetaTag('property', 'article:published_time', seo?.publishedTime);
+    upsertMetaTag('property', 'article:modified_time', seo?.modifiedTime);
+    upsertMetaTag('property', 'article:section', seo?.section);
+    upsertMetaTag('property', 'article:author', seo?.ogType === 'article' ? seo?.author : undefined);
+
+    // Clear previous dynamic article:tag metas before inserting current article tags
+    document
+      .querySelectorAll('meta[property="article:tag"][data-dynamic-seo="true"]')
+      .forEach((node) => node.remove());
+    if (seo?.tags && seo.tags.length > 0) {
+      seo.tags.slice(0, 12).forEach((tag) => {
+        const cleaned = tag.trim();
+        if (!cleaned) return;
+        const meta = document.createElement('meta');
+        meta.setAttribute('property', 'article:tag');
+        meta.setAttribute('content', cleaned);
+        meta.setAttribute('data-dynamic-seo', 'true');
+        document.head.appendChild(meta);
+      });
+    }
 
     let ogUrl = document.querySelector('meta[property="og:url"]');
     if (!ogUrl) {
@@ -45,7 +117,7 @@ export function MainLayout({ title, description, structuredData, children }: Mai
       document.head.appendChild(canonical);
     }
     canonical.setAttribute('href', currentUrl);
-  }, [title, description, location.pathname]);
+  }, [title, description, seo, location.pathname]);
 
   useEffect(() => {
     const scriptId = 'page-structured-data-jsonld';
@@ -59,11 +131,18 @@ export function MainLayout({ title, description, structuredData, children }: Mai
     const script = existingScript || document.createElement('script');
     script.id = scriptId;
     script.setAttribute('type', 'application/ld+json');
-    script.textContent = JSON.stringify({
-      '@context': 'https://schema.org',
-      url: `${window.location.origin}${location.pathname}`,
-      ...structuredData,
-    });
+    const hasGraph = Array.isArray(structuredData['@graph']);
+    const payload = hasGraph
+      ? {
+          '@context': 'https://schema.org',
+          ...structuredData,
+        }
+      : {
+          '@context': 'https://schema.org',
+          url: `${window.location.origin}${location.pathname}`,
+          ...structuredData,
+        };
+    script.textContent = JSON.stringify(payload);
     if (!existingScript) {
       document.head.appendChild(script);
     }

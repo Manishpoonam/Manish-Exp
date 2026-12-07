@@ -353,6 +353,39 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "dataUrl", "contentType", "updatedAt"]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "Full-featured SEO-optimized blog article with H2/H3 structured sections, focus/secondary keywords, featured image alt text, author metadata, category, reusable tags, related internal links, and external references.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "seoTitle": { "type": "string", "maxLength": 160 },
+        "metaDescription": { "type": "string", "maxLength": 320 },
+        "focusKeyword": { "type": "string", "maxLength": 120 },
+        "secondaryKeywords": { "type": "array" },
+        "featuredImageUrl": { "type": "string", "maxLength": 1000 },
+        "featuredImageAlt": { "type": "string", "maxLength": 240 },
+        "featuredImageCaption": { "type": "string", "maxLength": 300 },
+        "author": { "type": "string", "maxLength": 120 },
+        "authorBio": { "type": "string", "maxLength": 400 },
+        "publishedDate": { "type": "string", "maxLength": 40 },
+        "updatedDate": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 80 },
+        "tags": { "type": "array" },
+        "introduction": { "type": "string", "maxLength": 3000 },
+        "sections": { "type": "array" },
+        "conclusionHeading": { "type": "string", "maxLength": 160 },
+        "conclusion": { "type": "string", "maxLength": 3000 },
+        "relatedSlugs": { "type": "array" },
+        "references": { "type": "array" },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "readingTimeMinutes": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "status", "featured", "updatedAt"]
     }
   },
   "firestore": {
@@ -391,6 +424,10 @@
     "/mediaAssets/{assetId}": {
       "schema": { "$ref": "#/entities/MediaAsset" },
       "description": "Compressed uploaded image assets fetched lazily by exact document ID. Public single-doc get, Admin-only list and write."
+    },
+    "/blogPosts/{postId}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "SEO-optimized editorial blog articles. Public read when status == 'published', Admin full CRUD."
     }
   }
 }

@@ -540,6 +540,62 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidBlogPost(data) {
+      return data.keys().hasAll(['slug', 'title', 'status', 'featured', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'slug',
+          'title',
+          'seoTitle',
+          'metaDescription',
+          'focusKeyword',
+          'secondaryKeywords',
+          'featuredImageUrl',
+          'featuredImageAlt',
+          'featuredImageCaption',
+          'author',
+          'authorBio',
+          'publishedDate',
+          'updatedDate',
+          'category',
+          'tags',
+          'introduction',
+          'sections',
+          'conclusionHeading',
+          'conclusion',
+          'relatedSlugs',
+          'references',
+          'featured',
+          'status',
+          'readingTimeMinutes',
+          'updatedAt'
+        ]) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 128 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.status in ['published', 'draft'] &&
+        data.featured is bool &&
+        (!('seoTitle' in data) || (data.seoTitle is string && data.seoTitle.size() <= 160)) &&
+        (!('metaDescription' in data) || (data.metaDescription is string && data.metaDescription.size() <= 320)) &&
+        (!('focusKeyword' in data) || (data.focusKeyword is string && data.focusKeyword.size() <= 120)) &&
+        (!('secondaryKeywords' in data) || (data.secondaryKeywords is list && data.secondaryKeywords.size() <= 12 && (data.secondaryKeywords.size() == 0 || data.secondaryKeywords[0] is string))) &&
+        (!('featuredImageUrl' in data) || (data.featuredImageUrl is string && data.featuredImageUrl.size() <= 1000)) &&
+        (!('featuredImageAlt' in data) || (data.featuredImageAlt is string && data.featuredImageAlt.size() <= 240)) &&
+        (!('featuredImageCaption' in data) || (data.featuredImageCaption is string && data.featuredImageCaption.size() <= 300)) &&
+        (!('author' in data) || (data.author is string && data.author.size() <= 120)) &&
+        (!('authorBio' in data) || (data.authorBio is string && data.authorBio.size() <= 400)) &&
+        (!('publishedDate' in data) || (data.publishedDate is string && data.publishedDate.size() <= 40)) &&
+        (!('updatedDate' in data) || (data.updatedDate is string && data.updatedDate.size() <= 40)) &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
+        (!('tags' in data) || (data.tags is list && data.tags.size() <= 15 && (data.tags.size() == 0 || data.tags[0] is string))) &&
+        (!('introduction' in data) || (data.introduction is string && data.introduction.size() <= 3000)) &&
+        (!('sections' in data) || (data.sections is list && data.sections.size() <= 30 && (data.sections.size() == 0 || data.sections[0] is map))) &&
+        (!('conclusionHeading' in data) || (data.conclusionHeading is string && data.conclusionHeading.size() <= 160)) &&
+        (!('conclusion' in data) || (data.conclusion is string && data.conclusion.size() <= 3000)) &&
+        (!('relatedSlugs' in data) || (data.relatedSlugs is list && data.relatedSlugs.size() <= 8 && (data.relatedSlugs.size() == 0 || data.relatedSlugs[0] is string))) &&
+        (!('references' in data) || (data.references is list && data.references.size() <= 12 && (data.references.size() == 0 || data.references[0] is map))) &&
+        (!('readingTimeMinutes' in data) || (data.readingTimeMinutes is number && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 180)) &&
+        data.updatedAt is timestamp;
+    }
+
     // Bootstrapped connection check document
     match /test/connection {
       allow get: if true;
@@ -627,6 +683,15 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(assetId) && isValidMediaAsset(incoming()) && incoming().id == assetId;
       allow update: if isAdmin() && isValidId(assetId) && isValidMediaAsset(incoming()) && incoming().id == existing().id;
       allow delete: if isAdmin() && isValidId(assetId);
+    }
+
+    // Editorial Blog Articles (Public read when published; Admin full CRUD)
+    match /blogPosts/{postId} {
+      allow get: if isValidId(postId) && (isAdmin() || (resource != null && existing().status == 'published'));
+      allow list: if isAdmin() || existing().status == 'published';
+      allow create: if isAdmin() && isValidId(postId) && isValidBlogPost(incoming()) && incoming().slug == postId;
+      allow update: if isAdmin() && isValidId(postId) && isValidBlogPost(incoming()) && incoming().slug == postId;
+      allow delete: if isAdmin() && isValidId(postId);
     }
   }
 }

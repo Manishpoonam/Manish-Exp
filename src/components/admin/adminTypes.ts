@@ -1,5 +1,6 @@
 import type React from 'react';
 import {
+  BookText,
   Briefcase,
   Home as HomeIcon,
   Inbox,
@@ -10,6 +11,7 @@ import {
   Share2,
 } from 'lucide-react';
 import type {
+  LiveBlogPost,
   LiveBookEntry,
   LiveExternalMedia,
   LiveHikingEntry,
@@ -25,6 +27,7 @@ export type AdminTab =
   | 'inbox'
   | 'home'
   | 'projects'
+  | 'blog'
   | 'journal'
   | 'hiking'
   | 'about'
@@ -39,6 +42,7 @@ export const NAV_TABS: Array<{
   { id: 'inbox', label: 'Inbox', icon: Inbox },
   { id: 'home', label: 'Home & Hero', icon: HomeIcon },
   { id: 'projects', label: 'Work & Projects', icon: Briefcase },
+  { id: 'blog', label: 'Blog & SEO', icon: BookText },
   { id: 'journal', label: 'Journal & Media', icon: PenSquare },
   { id: 'hiking', label: 'Hiking', icon: Mountain },
   { id: 'about', label: 'About & Timeline', icon: MilestoneIcon },
@@ -63,6 +67,13 @@ export const FRONTEND_COVERAGE: Array<{
     pageTitle: 'Work & Case Studies',
     sections: 'Category filters, project previews, full case study pages, stack, outcomes & learning',
     tab: 'projects',
+  },
+  {
+    route: '/blog',
+    pageTitle: 'Blog & SEO Articles',
+    sections:
+      'Long-form articles with H1-H3 structure, On-Page SEO metadata, BlogPosting JSON-LD, categories & tags, dynamic XML sitemap',
+    tab: 'blog',
   },
   {
     route: '/journal',
@@ -293,5 +304,45 @@ export function createEmptyBookEntry(): LiveBookEntry {
     coverImageUrl: '',
     visibility: 'public',
     sortOrder: 20,
+  };
+}
+
+export function createEmptyBlogPost(defaultAuthor = 'Manish Kumar Kashyap'): LiveBlogPost {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  return {
+    slug: `article-${Date.now().toString().slice(-6)}`,
+    title: '',
+    seoTitle: '',
+    metaDescription: '',
+    focusKeyword: '',
+    secondaryKeywords: [],
+    featuredImageUrl: '',
+    featuredImageAlt: '',
+    featuredImageCaption: '',
+    author: defaultAuthor,
+    authorBio:
+      'Builder, writer, and lifelong learner sharing practical lessons across web engineering, products, community work, and mountain trails.',
+    publishedDate: todayIso,
+    updatedDate: todayIso,
+    category: 'Engineering & Web',
+    tags: [],
+    introduction: '',
+    sections: [
+      {
+        id: 'section-1',
+        headingLevel: 'h2',
+        heading: '',
+        body: '',
+        imageUrl: '',
+        imageAlt: '',
+        imageCaption: '',
+      },
+    ],
+    conclusionHeading: 'Key Takeaways & Conclusion',
+    conclusion: '',
+    relatedSlugs: [],
+    references: [],
+    featured: false,
+    status: 'draft',
   };
 }

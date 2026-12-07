@@ -15,6 +15,12 @@ const WorkPage = lazy(() =>
 const WorkDetailPage = lazy(() =>
   import('./pages/WorkDetailPage').then((mod) => ({ default: mod.WorkDetailPage }))
 );
+const BlogPage = lazy(() =>
+  import('./pages/BlogPage').then((mod) => ({ default: mod.BlogPage }))
+);
+const BlogDetailPage = lazy(() =>
+  import('./pages/BlogDetailPage').then((mod) => ({ default: mod.BlogDetailPage }))
+);
 const JournalPage = lazy(() =>
   import('./pages/JournalPage').then((mod) => ({ default: mod.JournalPage }))
 );
@@ -95,6 +101,8 @@ export default function App() {
                     <Route path="/" element={<HomePage />} />
                     <Route path="/work" element={<WorkPage />} />
                     <Route path="/work/:slug" element={<WorkDetailPage />} />
+                    <Route path="/blog" element={<BlogPage />} />
+                    <Route path="/blog/:slug" element={<BlogDetailPage />} />
                     <Route path="/journal" element={<JournalPage />} />
                     <Route path="/journal/:slug" element={<JournalDetailPage />} />
                     <Route path="/hiking" element={<HikingPage />} />

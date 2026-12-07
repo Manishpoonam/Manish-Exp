@@ -22,6 +22,11 @@ const DEFAULT_JOURNAL_SLUGS = [
 
 const DEFAULT_HIKING_SLUGS = ['mountain-summit-log-template'];
 
+const DEFAULT_BLOG_ENTRIES: Array<{ slug: string; lastmod?: string }> = [
+  { slug: 'building-an-seo-ready-personal-blog-architecture', lastmod: '2026-12-06' },
+  { slug: 'designing-calm-digital-products-for-real-people', lastmod: '2026-12-02' },
+];
+
 dotenv.config();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -189,12 +194,18 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
-// Cached published slugs for dynamic sitemap.xml (5-minute TTL)
+interface SitemapBlogEntry {
+  slug: string;
+  lastmod?: string;
+}
+
+// Cached published slugs for dynamic sitemap.xml (30-second TTL + instant invalidation on CMS writes)
 let sitemapSlugCache: {
   expiresAt: number;
   projectSlugs: string[];
   journalSlugs: string[];
   hikingSlugs: string[];
+  blogEntries: SitemapBlogEntry[];
 } | null = null;
 
 async function fetchPublishedSlugsFromFirestore(
@@ -247,10 +258,78 @@ async function fetchPublishedSlugsFromFirestore(
   }
 }
 
+async function fetchPublishedBlogEntriesFromFirestore(): Promise<SitemapBlogEntry[] | null> {
+  if (!firebaseConfig.projectId || !firebaseConfig.firestoreDatabaseId || !firebaseApiKey) {
+    return null;
+  }
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    firebaseConfig.projectId
+  )}/databases/${encodeURIComponent(
+    firebaseConfig.firestoreDatabaseId
+  )}/documents:runQuery?key=${encodeURIComponent(firebaseApiKey)}`;
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'blogPosts' }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: 'status' },
+              op: 'EQUAL',
+              value: { stringValue: 'published' },
+            },
+          },
+          select: {
+            fields: [
+              { fieldPath: 'slug' },
+              { fieldPath: 'updatedDate' },
+              { fieldPath: 'publishedDate' },
+            ],
+          },
+        },
+      }),
+    });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Array<{
+      document?: {
+        name?: string;
+        updateTime?: string;
+        fields?: {
+          slug?: { stringValue?: string };
+          updatedDate?: { stringValue?: string };
+          publishedDate?: { stringValue?: string };
+        };
+      };
+    }>;
+    const entries: SitemapBlogEntry[] = [];
+    for (const row of rows) {
+      const slug =
+        row.document?.fields?.slug?.stringValue ||
+        row.document?.name?.split('/').pop() ||
+        '';
+      if (!/^[a-zA-Z0-9_-]{2,128}$/.test(slug)) continue;
+      const rawDate =
+        row.document?.fields?.updatedDate?.stringValue ||
+        row.document?.fields?.publishedDate?.stringValue ||
+        row.document?.updateTime?.slice(0, 10) ||
+        undefined;
+      const lastmod = rawDate && /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : undefined;
+      entries.push({ slug, lastmod });
+    }
+    return entries;
+  } catch {
+    return null;
+  }
+}
+
 async function getSitemapSlugs(): Promise<{
   projectSlugs: string[];
   journalSlugs: string[];
   hikingSlugs: string[];
+  blogEntries: SitemapBlogEntry[];
 }> {
   const now = Date.now();
   if (sitemapSlugCache && sitemapSlugCache.expiresAt > now) {
@@ -258,13 +337,15 @@ async function getSitemapSlugs(): Promise<{
       projectSlugs: sitemapSlugCache.projectSlugs,
       journalSlugs: sitemapSlugCache.journalSlugs,
       hikingSlugs: sitemapSlugCache.hikingSlugs,
+      blogEntries: sitemapSlugCache.blogEntries,
     };
   }
 
-  const [fsProjects, fsJournal, fsHiking] = await Promise.all([
+  const [fsProjects, fsJournal, fsHiking, fsBlog] = await Promise.all([
     fetchPublishedSlugsFromFirestore('projects'),
     fetchPublishedSlugsFromFirestore('journal'),
     fetchPublishedSlugsFromFirestore('hiking'),
+    fetchPublishedBlogEntriesFromFirestore(),
   ]);
 
   const projectSlugs =
@@ -273,14 +354,18 @@ async function getSitemapSlugs(): Promise<{
     fsJournal && fsJournal.length > 0 ? fsJournal : DEFAULT_JOURNAL_SLUGS;
   const hikingSlugs =
     fsHiking && fsHiking.length > 0 ? fsHiking : DEFAULT_HIKING_SLUGS;
+  // If Firestore returned a valid list (even empty after admin deletes all), honor live DB; fallback only on network/config failure
+  const blogEntries =
+    fsBlog !== null ? (fsBlog.length > 0 ? fsBlog : DEFAULT_BLOG_ENTRIES) : DEFAULT_BLOG_ENTRIES;
 
   sitemapSlugCache = {
-    expiresAt: now + 5 * 60 * 1000,
+    expiresAt: now + 30 * 1000,
     projectSlugs,
     journalSlugs,
     hikingSlugs,
+    blogEntries,
   };
-  return { projectSlugs, journalSlugs, hikingSlugs };
+  return { projectSlugs, journalSlugs, hikingSlugs, blogEntries };
 }
 
 async function createServer() {
@@ -321,22 +406,65 @@ async function createServer() {
     })
   );
 
-  // Dynamic XML Sitemap with absolute URLs and live published slugs
+  // Dynamic robots.txt with absolute Sitemap URL and explicit blog crawl access
+  app.get('/robots.txt', (req, res) => {
+    const configuredAppUrl = process.env.APP_URL?.trim().replace(/\/$/, '');
+    const proto = req.protocol || 'https';
+    const host = req.get('host') || `localhost:${PORT}`;
+    const baseUrl = configuredAppUrl || `${proto}://${host}`;
+
+    const robotsBody = [
+      'User-agent: *',
+      'Allow: /',
+      'Allow: /blog',
+      'Allow: /work',
+      'Allow: /journal',
+      'Allow: /hiking',
+      'Disallow: /admin',
+      '',
+      `Sitemap: ${baseUrl}/sitemap.xml`,
+      '',
+    ].join('\n');
+
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(robotsBody);
+  });
+
+  // Invalidate sitemap cache immediately when Admin publishes, updates, or deletes content
+  app.post('/api/sitemap/invalidate', async (req, res) => {
+    const authCheck = await verifyAdminRequest(req);
+    if (!authCheck.ok) {
+      res.status(401).json({ ok: false, error: authCheck.error });
+      return;
+    }
+    sitemapSlugCache = null;
+    res.json({ ok: true });
+  });
+
+  // Dynamic XML Sitemap with absolute URLs, lastmod timestamps, and live published slugs
   app.get('/sitemap.xml', async (req, res) => {
     const configuredAppUrl = process.env.APP_URL?.trim().replace(/\/$/, '');
     const proto = req.protocol || 'https';
     const host = req.get('host') || `localhost:${PORT}`;
     const baseUrl = configuredAppUrl || `${proto}://${host}`;
 
-    const { projectSlugs, journalSlugs, hikingSlugs } = await getSitemapSlugs();
+    const { projectSlugs, journalSlugs, hikingSlugs, blogEntries } = await getSitemapSlugs();
 
-    const urls: Array<{ loc: string; priority: string }> = [
-      { loc: `${baseUrl}/`, priority: '1.0' },
-      { loc: `${baseUrl}/work`, priority: '0.9' },
-      { loc: `${baseUrl}/journal`, priority: '0.9' },
-      { loc: `${baseUrl}/hiking`, priority: '0.9' },
-      { loc: `${baseUrl}/about`, priority: '0.8' },
-      { loc: `${baseUrl}/contact`, priority: '0.8' },
+    const urls: Array<{ loc: string; priority: string; lastmod?: string; changefreq?: string }> = [
+      { loc: `${baseUrl}/`, priority: '1.0', changefreq: 'weekly' },
+      { loc: `${baseUrl}/blog`, priority: '0.95', changefreq: 'daily' },
+      { loc: `${baseUrl}/work`, priority: '0.9', changefreq: 'weekly' },
+      { loc: `${baseUrl}/journal`, priority: '0.9', changefreq: 'weekly' },
+      { loc: `${baseUrl}/hiking`, priority: '0.9', changefreq: 'monthly' },
+      { loc: `${baseUrl}/about`, priority: '0.8', changefreq: 'monthly' },
+      { loc: `${baseUrl}/contact`, priority: '0.8', changefreq: 'monthly' },
+      ...blogEntries.map((entry) => ({
+        loc: `${baseUrl}/blog/${encodeURIComponent(entry.slug)}`,
+        priority: '0.85',
+        lastmod: entry.lastmod,
+        changefreq: 'weekly',
+      })),
       ...projectSlugs.map((slug) => ({
         loc: `${baseUrl}/work/${encodeURIComponent(slug)}`,
         priority: '0.8',
@@ -354,18 +482,19 @@ async function createServer() {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls
-  .map(
-    (entry) => `  <url>
-    <loc>${escapeXml(entry.loc)}</loc>
-    <priority>${entry.priority}</priority>
-  </url>`
-  )
+  .map((entry) => {
+    const lines = [`  <url>`, `    <loc>${escapeXml(entry.loc)}</loc>`];
+    if (entry.lastmod) lines.push(`    <lastmod>${escapeXml(entry.lastmod)}</lastmod>`);
+    if (entry.changefreq) lines.push(`    <changefreq>${entry.changefreq}</changefreq>`);
+    lines.push(`    <priority>${entry.priority}</priority>`, `  </url>`);
+    return lines.join('\n');
+  })
   .join('\n')}
 </urlset>
 `;
 
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Cache-Control', 'public, max-age=30');
     res.send(xml);
   });
 

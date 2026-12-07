@@ -21,6 +21,7 @@ import { OverviewAssetsTab } from '../components/admin/OverviewAssetsTab';
 import { InboxTab } from '../components/admin/InboxTab';
 import { HomeHeroTab } from '../components/admin/HomeHeroTab';
 import { WorkProjectsTab } from '../components/admin/WorkProjectsTab';
+import { BlogTab } from '../components/admin/BlogTab';
 import { JournalMediaTab } from '../components/admin/JournalMediaTab';
 import { HikingTab } from '../components/admin/HikingTab';
 import { AboutTimelineTab } from '../components/admin/AboutTimelineTab';
@@ -36,6 +37,7 @@ export function AdminPage() {
     getIdToken,
     siteSettings,
     projects,
+    blogPosts,
     journalEntries,
     milestones,
     externalMedia,
@@ -44,6 +46,7 @@ export function AdminPage() {
     contactMessages,
     hasFirestoreSettings,
     firestoreProjectCount,
+    firestoreBlogCount,
     firestoreJournalCount,
     firestoreMilestoneCount,
     firestoreMediaCount,
@@ -53,6 +56,8 @@ export function AdminPage() {
     saveSiteSettings,
     upsertProject,
     deleteProject,
+    upsertBlogPost,
+    deleteBlogPost,
     upsertJournalEntry,
     deleteJournalEntry,
     upsertMilestone,
@@ -322,6 +327,7 @@ export function AdminPage() {
   const needsSeed =
     !hasFirestoreSettings ||
     firestoreProjectCount === 0 ||
+    firestoreBlogCount === 0 ||
     firestoreJournalCount === 0 ||
     firestoreMilestoneCount === 0 ||
     firestoreMediaCount === 0 ||
@@ -330,6 +336,7 @@ export function AdminPage() {
 
   const unreadCount = contactMessages.filter((m) => m.status === 'new').length;
   const publishedProjectsCount = projects.filter((p) => p.visibilityStatus === 'published').length;
+  const publishedBlogCount = blogPosts.filter((b) => b.status === 'published').length;
   const publishedJournalCount = journalEntries.filter(
     (j) => j.visibilityStatus === 'published'
   ).length;
@@ -479,6 +486,8 @@ export function AdminPage() {
               busy={busy}
               publishedProjectCount={publishedProjectsCount}
               totalProjectCount={projects.length}
+              publishedBlogCount={publishedBlogCount}
+              totalBlogCount={blogPosts.length}
               publishedJournalCount={publishedJournalCount}
               totalJournalCount={journalEntries.length}
               publishedHikingCount={publishedHikingCount}
@@ -525,6 +534,18 @@ export function AdminPage() {
               projects={projects}
               onUpsertProject={upsertProject}
               onDeleteProject={deleteProject}
+              onUploadImage={handleUploadImageAsset}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === 'blog' && (
+            <BlogTab
+              busy={busy}
+              blogPosts={blogPosts}
+              defaultAuthor={siteSettings.ownerName || 'Manish Kumar Kashyap'}
+              onUpsertBlogPost={upsertBlogPost}
+              onDeleteBlogPost={deleteBlogPost}
               onUploadImage={handleUploadImageAsset}
               onNotify={notify}
             />

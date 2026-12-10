@@ -100,6 +100,17 @@ export function Footer() {
                   Download Résumé (PDF)
                 </button>
               </li>
+              <li>
+                <a
+                  href="/rss.xml"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 py-0.5 text-xs font-mono text-[var(--ink-muted)] transition-colors hover:text-[var(--accent)]"
+                >
+                  <span>Blog RSS Feed (/rss.xml)</span>
+                  <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                </a>
+              </li>
             </ul>
           </div>
         </div>

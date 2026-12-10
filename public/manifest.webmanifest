@@ -1,0 +1,17 @@
+{
+  "name": "Manish Kumar Kashyap — The Manish Experience",
+  "short_name": "Manish",
+  "description": "A digital home for everything Manish Kumar Kashyap creates, experiences, learns, contributes, and chooses to share.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F7F5",
+  "theme_color": "#2459D3",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

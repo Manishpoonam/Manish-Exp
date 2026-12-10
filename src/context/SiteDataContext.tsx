@@ -4,8 +4,10 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -19,6 +21,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -706,6 +709,7 @@ interface SiteDataContextValue {
     status: 'new' | 'read' | 'replied' | 'archived'
   ) => Promise<void>;
   deleteContactMessage: (id: string) => Promise<void>;
+  ensureAllPublicLoaded: () => Promise<void>;
 }
 
 const SiteDataContext = createContext<SiteDataContextValue | null>(null);
@@ -719,6 +723,7 @@ export function useSiteData(): SiteDataContextValue {
 }
 
 export function SiteDataProvider({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
 
@@ -742,6 +747,9 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   const [firestoreBookCount, setFirestoreBookCount] = useState(0);
   const [firestoreBlogCount, setFirestoreBlogCount] = useState(0);
 
+  const loadedPublicCollectionsRef = useRef<Set<string>>(new Set());
+  const inFlightPublicCollectionsRef = useRef<Set<string>>(new Set());
+
   const isAdmin = Boolean(
     user && user.email === OWNER_ADMIN_EMAIL && user.emailVerified === true
   );
@@ -754,67 +762,52 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     return () => unsub();
   }, []);
 
-  // Optimized Firestore loading:
-  // - Public visitors: lightweight one-time getDoc / getDocs reads (no persistent WebSocket overhead)
-  // - Verified Admin: live real-time onSnapshot listeners across all collections + inbox
-  useEffect(() => {
-    if (!authReady) return;
-    let cancelled = false;
+  // Load only requested public collections once per session with bounded limits
+  const loadPublicCollections = useCallback(async (keys: string[]) => {
+    const toFetch = keys.filter(
+      (k) =>
+        !loadedPublicCollectionsRef.current.has(k) &&
+        !inFlightPublicCollectionsRef.current.has(k)
+    );
+    if (toFetch.length === 0) return;
 
-    if (!isAdmin) {
-      setContactMessages([]);
+    toFetch.forEach((k) => inFlightPublicCollectionsRef.current.add(k));
 
-      Promise.allSettled([
-        getDoc(doc(db, 'siteSettings', 'main')),
-        getDocs(query(collection(db, 'projects'), where('status', '==', 'published'))),
-        getDocs(query(collection(db, 'journal'), where('status', '==', 'published'))),
-        getDocs(query(collection(db, 'milestones'), where('visibility', '==', 'public'))),
-        getDocs(query(collection(db, 'externalMedia'), where('visibility', '==', 'public'))),
-        getDocs(query(collection(db, 'hiking'), where('status', '==', 'published'))),
-        getDocs(query(collection(db, 'books'), where('visibility', '==', 'public'))),
-        getDocs(query(collection(db, 'blogPosts'), where('status', '==', 'published'))),
-      ]).then(
-        ([
-          settingsRes,
-          projectsRes,
-          journalRes,
-          milestonesRes,
-          mediaRes,
-          hikingRes,
-          booksRes,
-          blogRes,
-        ]) => {
-          if (cancelled) return;
-
-          if (settingsRes.status === 'fulfilled' && settingsRes.value.exists()) {
-            setHasFirestoreSettings(true);
-            setSiteSettings(mapSiteSettingsDoc(settingsRes.value.data()));
-          } else {
-            setHasFirestoreSettings(false);
-          }
-
-          if (projectsRes.status === 'fulfilled') {
-            const snap = projectsRes.value;
+    await Promise.allSettled(
+      toFetch.map(async (key) => {
+        try {
+          if (key === 'settings') {
+            const snap = await getDoc(doc(db, 'siteSettings', 'main'));
+            if (snap.exists()) {
+              setHasFirestoreSettings(true);
+              setSiteSettings(mapSiteSettingsDoc(snap.data()));
+            } else {
+              setHasFirestoreSettings(false);
+            }
+          } else if (key === 'projects') {
+            const snap = await getDocs(
+              query(collection(db, 'projects'), where('status', '==', 'published'), limit(100))
+            );
             setFirestoreProjectCount(snap.size);
             setProjects(
               snap.empty
                 ? buildDefaultProjects()
                 : snap.docs.map((d) => mapProjectDoc(d.id, d.data()))
             );
-          }
-
-          if (journalRes.status === 'fulfilled') {
-            const snap = journalRes.value;
+          } else if (key === 'journal') {
+            const snap = await getDocs(
+              query(collection(db, 'journal'), where('status', '==', 'published'), limit(100))
+            );
             setFirestoreJournalCount(snap.size);
             setJournalEntries(
               snap.empty
                 ? buildDefaultJournal()
                 : snap.docs.map((d) => mapJournalDoc(d.id, d.data()))
             );
-          }
-
-          if (milestonesRes.status === 'fulfilled') {
-            const snap = milestonesRes.value;
+          } else if (key === 'milestones') {
+            const snap = await getDocs(
+              query(collection(db, 'milestones'), where('visibility', '==', 'public'), limit(100))
+            );
             setFirestoreMilestoneCount(snap.size);
             setMilestones(
               snap.empty
@@ -823,20 +816,24 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
                     .map((d) => mapMilestoneDoc(d.id, d.data()))
                     .sort((a, b) => a.sortOrder - b.sortOrder)
             );
-          }
-
-          if (mediaRes.status === 'fulfilled') {
-            const snap = mediaRes.value;
+          } else if (key === 'externalMedia') {
+            const snap = await getDocs(
+              query(
+                collection(db, 'externalMedia'),
+                where('visibility', '==', 'public'),
+                limit(50)
+              )
+            );
             setFirestoreMediaCount(snap.size);
             setExternalMedia(
               snap.empty
                 ? buildDefaultExternalMedia()
                 : snap.docs.map((d) => mapExternalMediaDoc(d.id, d.data()))
             );
-          }
-
-          if (hikingRes.status === 'fulfilled') {
-            const snap = hikingRes.value;
+          } else if (key === 'hiking') {
+            const snap = await getDocs(
+              query(collection(db, 'hiking'), where('status', '==', 'published'), limit(100))
+            );
             setFirestoreHikingCount(snap.size);
             setHikingEntries(
               snap.empty
@@ -845,10 +842,10 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
                     .map((d) => mapHikingDoc(d.id, d.data()))
                     .sort((a, b) => a.sortOrder - b.sortOrder)
             );
-          }
-
-          if (booksRes.status === 'fulfilled') {
-            const snap = booksRes.value;
+          } else if (key === 'books') {
+            const snap = await getDocs(
+              query(collection(db, 'books'), where('visibility', '==', 'public'), limit(100))
+            );
             setFirestoreBookCount(snap.size);
             setBooks(
               snap.empty
@@ -857,10 +854,10 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
                     .map((d) => mapBookDoc(d.id, d.data()))
                     .sort((a, b) => a.sortOrder - b.sortOrder)
             );
-          }
-
-          if (blogRes.status === 'fulfilled') {
-            const snap = blogRes.value;
+          } else if (key === 'blogPosts') {
+            const snap = await getDocs(
+              query(collection(db, 'blogPosts'), where('status', '==', 'published'), limit(100))
+            );
             setFirestoreBlogCount(snap.size);
             setBlogPosts(
               snap.empty
@@ -868,15 +865,57 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
                 : sortBlogPostsByDateDesc(snap.docs.map((d) => mapBlogPostDoc(d.id, d.data())))
             );
           }
+          loadedPublicCollectionsRef.current.add(key);
+        } finally {
+          inFlightPublicCollectionsRef.current.delete(key);
         }
-      );
+      })
+    );
+  }, []);
 
-      return () => {
-        cancelled = true;
-      };
+  const ensureAllPublicLoaded = useCallback(async () => {
+    if (isAdmin) return;
+    await loadPublicCollections([
+      'settings',
+      'projects',
+      'blogPosts',
+      'journal',
+      'hiking',
+      'milestones',
+    ]);
+  }, [isAdmin, loadPublicCollections]);
+
+  // Route-scoped public Firestore reads: only fetch what the current route actually renders
+  useEffect(() => {
+    if (!authReady || isAdmin) return;
+    setContactMessages([]);
+
+    const path = location.pathname;
+    let needed: string[] = ['settings'];
+    if (path === '/') {
+      needed = ['settings', 'projects', 'journal', 'milestones', 'blogPosts', 'hiking'];
+    } else if (path.startsWith('/blog')) {
+      needed = ['settings', 'blogPosts'];
+    } else if (path.startsWith('/hiking')) {
+      needed = ['settings', 'hiking'];
+    } else if (path.startsWith('/work')) {
+      needed = ['settings', 'projects', 'journal'];
+    } else if (path.startsWith('/journal')) {
+      needed = ['settings', 'journal', 'externalMedia', 'books', 'projects'];
+    } else if (path.startsWith('/about')) {
+      needed = ['settings', 'milestones', 'books'];
+    } else if (path.startsWith('/contact')) {
+      needed = ['settings'];
     }
 
-    // Verified Admin real-time subscriptions
+    void loadPublicCollections(needed);
+  }, [authReady, isAdmin, location.pathname, loadPublicCollections]);
+
+  // Verified Admin real-time subscriptions
+  useEffect(() => {
+    if (!authReady || !isAdmin) return;
+    loadedPublicCollectionsRef.current.clear();
+    let cancelled = false;
     const unsubs: Array<() => void> = [];
 
     unsubs.push(
@@ -1818,6 +1857,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       submitContactToFirestore,
       updateContactStatus,
       deleteContactMessage,
+      ensureAllPublicLoaded,
     }),
     [
       authReady,
@@ -1862,6 +1902,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       submitContactToFirestore,
       updateContactStatus,
       deleteContactMessage,
+      ensureAllPublicLoaded,
     ]
   );
 

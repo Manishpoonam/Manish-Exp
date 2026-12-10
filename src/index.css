@@ -124,25 +124,6 @@
   display: none;
 }
 
-.hiking-font-geometric {
-  font-family: "DM Sans", var(--font-sans);
-}
-
-.hiking-stage-height {
-  height: 100vh;
-  height: 100svh;
-}
-
-.hiking-card-media {
-  transition: transform 300ms ease;
-}
-
-@media (hover: hover) {
-  .hiking-card:hover .hiking-card-media {
-    transform: scale(1.04);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

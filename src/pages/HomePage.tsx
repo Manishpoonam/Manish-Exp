@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Clock, Mountain } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { EditorialVisual } from '../components/EditorialVisual';
 import { SectionHeading } from '../components/SectionHeading';
@@ -10,15 +10,22 @@ import { Reveal } from '../components/Reveal';
 import { useSiteData } from '../context/SiteDataContext';
 
 export function HomePage() {
-  const { siteSettings, projects, journalEntries, milestones } = useSiteData();
+  const { siteSettings, projects, journalEntries, milestones, blogPosts, hikingEntries } =
+    useSiteData();
 
   const publishedProjects = projects.filter((p) => p.visibilityStatus !== 'hidden');
   const selectedProjects = publishedProjects.filter((p) => p.featured).slice(0, 3);
   const leadProject = selectedProjects[0];
   const secondaryProjects = selectedProjects.slice(1);
 
+  const publishedBlogs = blogPosts.filter((b) => b.status === 'published');
+  const latestBlogs = publishedBlogs.slice(0, 3);
+
   const publishedJournal = journalEntries.filter((j) => j.visibilityStatus !== 'hidden');
   const featuredJournal = publishedJournal.filter((j) => j.featuredOnHome).slice(0, 3);
+
+  const publishedHikes = hikingEntries.filter((h) => h.visibilityStatus !== 'hidden');
+  const featuredHike = publishedHikes.find((h) => h.featured) || publishedHikes[0];
 
   const publicMilestones = milestones.filter((m) => m.visibility !== 'hidden');
   const snapshotMilestones = publicMilestones.filter((m) => m.featuredOnHome).slice(0, 3);
@@ -251,14 +258,69 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Section 06 — Latest from Manish */}
-      <section className="border-b border-[var(--border)] bg-[var(--surface)]">
+      {/* Section 06 — Latest Blog Articles */}
+      {latestBlogs.length > 0 && (
+        <section className="border-b border-[var(--border)] bg-[var(--surface)]">
+          <div className="mx-auto max-w-[1240px] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
+            <Reveal>
+              <SectionHeading
+                kicker="05 · Editorial Blog"
+                heading="Deep dives on engineering, craft, and systems."
+                description="Structured long-form guides and technical articles with practical architecture notes."
+                actionLabel="Read All Articles"
+                actionTo="/blog"
+              />
+
+              <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {latestBlogs.map((post) => (
+                  <Link
+                    key={post.slug}
+                    to={`/blog/${post.slug}`}
+                    className="group flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)]"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+                        <span className="font-mono uppercase tracking-wider text-[var(--accent)]">
+                          {post.category}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          {post.readingTimeMinutes || 5} min
+                        </span>
+                      </div>
+                      <h3 className="font-editorial mt-3 text-xl font-medium leading-snug tracking-[-0.02em] text-[var(--ink)] transition-colors group-hover:text-[var(--accent)]">
+                        {post.title}
+                      </h3>
+                      <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                        {post.metaDescription || post.introduction}
+                      </p>
+                    </div>
+                    <div className="mt-6 flex items-center justify-between border-t border-[var(--border)] pt-4 text-xs text-[var(--ink-muted)]">
+                      <span className="font-mono tabular-nums">{post.publishedDate}</span>
+                      <span className="inline-flex items-center gap-1 font-medium text-[var(--ink)] transition-colors group-hover:text-[var(--accent)]">
+                        Read article
+                        <ArrowRight
+                          className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      )}
+
+      {/* Section 07 — Latest from Manish (Journal + Mountain Log Highlight) */}
+      <section className="border-b border-[var(--border)]">
         <div className="mx-auto max-w-[1240px] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
           <Reveal>
             <SectionHeading
-              kicker="05 · Latest from Manish"
+              kicker="06 · Journal & Field Notes"
               heading="Recently, from my corner of the world."
-              description="Selected essays, sketchbook studies, and product updates curated for public reading."
+              description="Selected essays, sketchbook studies, product updates, and dispatches from mountain trails."
               actionLabel="Explore Journal"
               actionTo="/journal"
             />
@@ -268,11 +330,51 @@ export function HomePage() {
                 <JournalCard key={entry.slug} entry={entry} />
               ))}
             </div>
+
+            {featuredHike && (
+              <div className="mt-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8">
+                <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+                  <div className="max-w-2xl">
+                    <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-[var(--accent)]">
+                      <Mountain className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Mountain Log · {featuredHike.achievementStatus}</span>
+                    </p>
+                    <h3 className="font-editorial mt-2 text-2xl font-medium tracking-[-0.02em] text-[var(--ink)]">
+                      {featuredHike.title || featuredHike.mountainName}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                      {featuredHike.experienceSummary}
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-[var(--ink-muted)]">
+                      {featuredHike.region && <span>{featuredHike.region}</span>}
+                      {featuredHike.elevation && <span>· {featuredHike.elevation}</span>}
+                      {featuredHike.dateHiked && <span>· {featuredHike.dateHiked}</span>}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 shrink-0">
+                    <Link
+                      to={`/hiking/${featuredHike.slug}`}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface-subtle)]"
+                    >
+                      <span>Read Trail Log</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                    <Link
+                      to="/hiking"
+                      className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-[var(--accent)] transition-colors hover:text-[var(--accent-hover)]"
+                    >
+                      <span>All Climbs ({publishedHikes.length})</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
           </Reveal>
         </div>
       </section>
 
-      {/* Section 07 — Closing Contact CTA (Theme-Aware Light & Dark Mode) */}
+      {/* Section 08 — Closing Contact CTA (Theme-Aware Light & Dark Mode) */}
       <section>
         <div className="mx-auto max-w-[1240px] px-5 py-20 sm:px-8 sm:py-24 lg:px-12">
           <Reveal>
@@ -280,7 +382,7 @@ export function HomePage() {
               <div className="grid grid-cols-1 items-end gap-8 lg:grid-cols-12">
                 <div className="lg:col-span-8">
                   <p className="text-xs font-medium text-[var(--cta-ink-muted)] tabular-nums">
-                    06 · Connect
+                    07 · Connect
                   </p>
                   <h2 className="font-editorial mt-3 text-3xl font-medium leading-tight tracking-[-0.025em] sm:text-4xl">
                     {siteSettings.closingCtaHeadline}

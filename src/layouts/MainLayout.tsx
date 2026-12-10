@@ -69,17 +69,29 @@ export function MainLayout({ title, description, seo, structuredData, children }
     );
     upsertMetaTag('name', 'author', seo?.author);
 
-    const resolvedImage =
-      seo?.image && /^https?:\/\//i.test(seo.image)
-        ? seo.image
-        : seo?.image && seo.image.startsWith('/')
-          ? `${window.location.origin}${seo.image}`
-          : undefined;
+    const DEFAULT_OG_PATH = '/src/assets/images/og_social_card_1796923290505.jpg';
+    const rawImg = seo?.image?.trim() || '';
+    const fsMediaMatch = /^firestore-media:\/\/([a-zA-Z0-9_-]{2,128})$/.exec(rawImg);
+    const resolvedImage = fsMediaMatch
+      ? `${window.location.origin}/api/media/${encodeURIComponent(fsMediaMatch[1])}`
+      : rawImg && /^https?:\/\//i.test(rawImg)
+        ? rawImg
+        : rawImg && rawImg.startsWith('/')
+          ? `${window.location.origin}${rawImg}`
+          : `${window.location.origin}${DEFAULT_OG_PATH}`;
 
     upsertMetaTag('property', 'og:image', resolvedImage);
-    upsertMetaTag('property', 'og:image:alt', resolvedImage ? seo?.imageAlt : undefined);
+    upsertMetaTag(
+      'property',
+      'og:image:alt',
+      seo?.imageAlt || `${title} — The Manish Experience`
+    );
     upsertMetaTag('name', 'twitter:image', resolvedImage);
-    upsertMetaTag('name', 'twitter:image:alt', resolvedImage ? seo?.imageAlt : undefined);
+    upsertMetaTag(
+      'name',
+      'twitter:image:alt',
+      seo?.imageAlt || `${title} — The Manish Experience`
+    );
 
     upsertMetaTag('property', 'article:published_time', seo?.publishedTime);
     upsertMetaTag('property', 'article:modified_time', seo?.modifiedTime);

@@ -70,9 +70,14 @@ import {
 import {
   DEFAULT_BLOG_POSTS,
   estimateReadingTimeMinutes,
+  normalizeBlogFocalPoint,
+  normalizeBlogRelatedMode,
+  normalizeBlogStatus,
   slugifyBlogText,
+  type BlogFaqItem,
   type BlogPost,
   type BlogReferenceLink,
+  type BlogReferenceRel,
   type BlogSection,
 } from '../content/blog';
 
@@ -604,12 +609,31 @@ function mapBlogPostDoc(id: string, d: DocumentData): LiveBlogPost {
   const references: BlogReferenceLink[] = Array.isArray(d.references)
     ? d.references
         .slice(0, 12)
-        .map((ref: Record<string, unknown>) => ({
-          title: typeof ref?.title === 'string' ? ref.title : '',
-          url: typeof ref?.url === 'string' ? ref.url : '',
-          note: typeof ref?.note === 'string' ? ref.note : '',
-        }))
+        .map((ref: Record<string, unknown>) => {
+          const rawRel = ref?.rel;
+          const rel: BlogReferenceRel | undefined =
+            rawRel === 'nofollow' || rawRel === 'sponsored' || rawRel === 'default'
+              ? rawRel
+              : undefined;
+          return {
+            title: typeof ref?.title === 'string' ? ref.title : '',
+            url: typeof ref?.url === 'string' ? ref.url : '',
+            note: typeof ref?.note === 'string' ? ref.note : '',
+            ...(rel ? { rel } : {}),
+            ...(typeof ref?.newTab === 'boolean' ? { newTab: ref.newTab } : {}),
+          };
+        })
         .filter((ref) => ref.title && ref.url)
+    : [];
+
+  const faqs: BlogFaqItem[] = Array.isArray(d.faqs)
+    ? d.faqs
+        .slice(0, 12)
+        .map((item: Record<string, unknown>) => ({
+          question: typeof item?.question === 'string' ? item.question : '',
+          answer: typeof item?.answer === 'string' ? item.answer : '',
+        }))
+        .filter((item) => item.question.trim() && item.answer.trim())
     : [];
 
   const mapped: LiveBlogPost = {
@@ -617,6 +641,7 @@ function mapBlogPostDoc(id: string, d: DocumentData): LiveBlogPost {
     title: String(d.title || ''),
     seoTitle: typeof d.seoTitle === 'string' ? d.seoTitle : '',
     metaDescription: typeof d.metaDescription === 'string' ? d.metaDescription : '',
+    cardExcerpt: typeof d.cardExcerpt === 'string' ? d.cardExcerpt : '',
     focusKeyword: typeof d.focusKeyword === 'string' ? d.focusKeyword : '',
     secondaryKeywords: Array.isArray(d.secondaryKeywords)
       ? d.secondaryKeywords.map(String).filter(Boolean).slice(0, 12)
@@ -624,10 +649,16 @@ function mapBlogPostDoc(id: string, d: DocumentData): LiveBlogPost {
     featuredImageUrl: typeof d.featuredImageUrl === 'string' ? d.featuredImageUrl : '',
     featuredImageAlt: typeof d.featuredImageAlt === 'string' ? d.featuredImageAlt : '',
     featuredImageCaption: typeof d.featuredImageCaption === 'string' ? d.featuredImageCaption : '',
+    featuredImageCredit: typeof d.featuredImageCredit === 'string' ? d.featuredImageCredit : '',
+    featuredImageLicense: typeof d.featuredImageLicense === 'string' ? d.featuredImageLicense : '',
+    featuredImageFocalPoint: d.featuredImageFocalPoint
+      ? normalizeBlogFocalPoint(d.featuredImageFocalPoint)
+      : undefined,
     author: typeof d.author === 'string' && d.author.trim() ? d.author : SITE_CONFIG.ownerName,
     authorBio: typeof d.authorBio === 'string' ? d.authorBio : '',
     publishedDate: typeof d.publishedDate === 'string' ? d.publishedDate : '',
     updatedDate: typeof d.updatedDate === 'string' ? d.updatedDate : '',
+    scheduledAt: typeof d.scheduledAt === 'string' ? d.scheduledAt : '',
     category: typeof d.category === 'string' && d.category.trim() ? d.category : 'General',
     tags: Array.isArray(d.tags) ? d.tags.map(String).filter(Boolean).slice(0, 15) : [],
     introduction: typeof d.introduction === 'string' ? d.introduction : '',
@@ -642,11 +673,31 @@ function mapBlogPostDoc(id: string, d: DocumentData): LiveBlogPost {
       : [],
     references,
     featured: Boolean(d.featured),
-    status: d.status === 'draft' ? 'draft' : 'published',
+    status: normalizeBlogStatus(d.status),
     readingTimeMinutes:
       typeof d.readingTimeMinutes === 'number' && d.readingTimeMinutes >= 1
         ? d.readingTimeMinutes
         : undefined,
+    showToc: typeof d.showToc === 'boolean' ? d.showToc : undefined,
+    keyTakeaways: Array.isArray(d.keyTakeaways)
+      ? d.keyTakeaways.map(String).filter(Boolean).slice(0, 8)
+      : undefined,
+    canonicalUrl: typeof d.canonicalUrl === 'string' ? d.canonicalUrl : '',
+    noindex: typeof d.noindex === 'boolean' ? d.noindex : undefined,
+    ogTitle: typeof d.ogTitle === 'string' ? d.ogTitle : '',
+    ogDescription: typeof d.ogDescription === 'string' ? d.ogDescription : '',
+    ogImageUrl: typeof d.ogImageUrl === 'string' ? d.ogImageUrl : '',
+    twitterCard:
+      d.twitterCard === 'summary' || d.twitterCard === 'summary_large_image'
+        ? d.twitterCard
+        : undefined,
+    faqs: faqs.length > 0 ? faqs : undefined,
+    seriesName: typeof d.seriesName === 'string' ? d.seriesName : '',
+    seriesPart:
+      typeof d.seriesPart === 'number' && d.seriesPart >= 1 && d.seriesPart <= 99
+        ? Math.round(d.seriesPart)
+        : undefined,
+    relatedMode: d.relatedMode ? normalizeBlogRelatedMode(d.relatedMode) : undefined,
   };
 
   if (!mapped.readingTimeMinutes) {
@@ -698,6 +749,7 @@ interface SiteDataContextValue {
   deleteBook: (id: string) => Promise<void>;
   upsertBlogPost: (post: LiveBlogPost) => Promise<void>;
   deleteBlogPost: (slug: string) => Promise<void>;
+  fetchDirectBlogPostBySlug: (slug: string) => Promise<LiveBlogPost | null>;
   submitContactToFirestore: (payload: {
     name: string;
     email: string;
@@ -1461,10 +1513,11 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       const cleanTitle = (post.title || '').trim().slice(0, 200);
       const todayIso = new Date().toISOString().slice(0, 10);
 
+      const normalizedStatus = normalizeBlogStatus(post.status);
       const payload: Record<string, unknown> = {
         slug: cleanSlug,
         title: cleanTitle.length >= 2 ? cleanTitle : 'Untitled Article',
-        status: post.status === 'draft' ? 'draft' : 'published',
+        status: normalizedStatus,
         featured: Boolean(post.featured),
         updatedAt: serverTimestamp(),
       };
@@ -1487,6 +1540,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
 
       setOptStr('seoTitle', post.seoTitle, 160);
       setOptStr('metaDescription', post.metaDescription, 320);
+      setOptStr('cardExcerpt', post.cardExcerpt, 160);
       setOptStr('focusKeyword', post.focusKeyword, 120);
       setOptList('secondaryKeywords', post.secondaryKeywords, 12, 80);
       setOptStr('featuredImageUrl', post.featuredImageUrl, 1000);
@@ -1496,6 +1550,9 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       setOptStr('authorBio', post.authorBio, 400);
       setOptStr('publishedDate', post.publishedDate || todayIso, 40);
       setOptStr('updatedDate', post.updatedDate || todayIso, 40);
+      if (normalizedStatus === 'scheduled') {
+        setOptStr('scheduledAt', post.scheduledAt, 40);
+      }
       setOptStr('category', post.category || 'General', 80);
       setOptList('tags', post.tags, 15, 60);
       setOptStr('introduction', post.introduction, 3000);
@@ -1535,15 +1592,21 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
 
       const cleanedRefs = (post.references || [])
         .map((ref) => {
-          const item: Record<string, string> = {
+          const item: Record<string, string | boolean> = {
             title: (ref.title || '').trim().slice(0, 160),
             url: (ref.url || '').trim().slice(0, 500),
           };
           const note = (ref.note || '').trim().slice(0, 240);
           if (note) item.note = note;
+          if (ref.rel === 'nofollow' || ref.rel === 'sponsored') {
+            item.rel = ref.rel;
+          }
+          if (typeof ref.newTab === 'boolean' && ref.newTab === false) {
+            item.newTab = false;
+          }
           return item;
         })
-        .filter((ref) => ref.title && ref.url)
+        .filter((ref) => Boolean(ref.title) && Boolean(ref.url))
         .slice(0, 12);
       if (cleanedRefs.length > 0) {
         payload.references = cleanedRefs;
@@ -1554,6 +1617,55 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
           ? Math.min(180, Math.round(post.readingTimeMinutes))
           : estimateReadingTimeMinutes(post);
       payload.readingTimeMinutes = readingMins;
+
+      if (typeof post.showToc === 'boolean') {
+        payload.showToc = post.showToc;
+      }
+      setOptList('keyTakeaways', post.keyTakeaways, 8, 240);
+
+      // Phase 3B optional SEO & social overrides
+      setOptStr('canonicalUrl', post.canonicalUrl, 500);
+      if (post.noindex === true) {
+        payload.noindex = true;
+      }
+      setOptStr('ogTitle', post.ogTitle, 160);
+      setOptStr('ogDescription', post.ogDescription, 320);
+      setOptStr('ogImageUrl', post.ogImageUrl, 1000);
+      if (post.twitterCard === 'summary' || post.twitterCard === 'summary_large_image') {
+        payload.twitterCard = post.twitterCard;
+      }
+
+      // Phase 3B optional featured image metadata & focal point
+      setOptStr('featuredImageCredit', post.featuredImageCredit, 200);
+      setOptStr('featuredImageLicense', post.featuredImageLicense, 120);
+      if (post.featuredImageFocalPoint && post.featuredImageFocalPoint !== 'center') {
+        payload.featuredImageFocalPoint = normalizeBlogFocalPoint(post.featuredImageFocalPoint);
+      }
+
+      // Phase 4 optional FAQs, Series & Related Mode
+      const cleanedFaqs = (post.faqs || [])
+        .map((faq) => ({
+          question: (faq.question || '').trim().slice(0, 220),
+          answer: (faq.answer || '').trim().slice(0, 1000),
+        }))
+        .filter((faq) => faq.question && faq.answer)
+        .slice(0, 12);
+      if (cleanedFaqs.length > 0) {
+        payload.faqs = cleanedFaqs;
+      }
+
+      const cleanSeriesName = (post.seriesName || '').trim().slice(0, 120);
+      if (cleanSeriesName) {
+        payload.seriesName = cleanSeriesName;
+        if (typeof post.seriesPart === 'number' && Number.isFinite(post.seriesPart)) {
+          const clampedPart = Math.max(1, Math.min(99, Math.round(post.seriesPart)));
+          payload.seriesPart = clampedPart;
+        }
+      }
+
+      if (post.relatedMode && post.relatedMode !== 'hybrid') {
+        payload.relatedMode = normalizeBlogRelatedMode(post.relatedMode);
+      }
 
       try {
         await setDoc(doc(db, 'blogPosts', cleanSlug), payload);
@@ -1576,6 +1688,18 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     },
     [pingSitemapInvalidation]
   );
+
+  const fetchDirectBlogPostBySlug = useCallback(async (slug: string): Promise<LiveBlogPost | null> => {
+    const clean = slugifyBlogText(slug);
+    if (!clean || clean.length < 2) return null;
+    try {
+      const snap = await getDoc(doc(db, 'blogPosts', clean));
+      if (!snap.exists()) return null;
+      return mapBlogPostDoc(snap.id, snap.data());
+    } catch {
+      return null;
+    }
+  }, []);
 
   const submitContactToFirestore = useCallback(
     async (payload: { name: string; email: string; enquiryType: string; message: string }) => {
@@ -1854,6 +1978,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       deleteBook,
       upsertBlogPost,
       deleteBlogPost,
+      fetchDirectBlogPostBySlug,
       submitContactToFirestore,
       updateContactStatus,
       deleteContactMessage,
@@ -1899,6 +2024,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       deleteBook,
       upsertBlogPost,
       deleteBlogPost,
+      fetchDirectBlogPostBySlug,
       submitContactToFirestore,
       updateContactStatus,
       deleteContactMessage,

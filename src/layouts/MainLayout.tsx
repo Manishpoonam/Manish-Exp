@@ -14,6 +14,11 @@ export interface MainLayoutSeoMeta {
   modifiedTime?: string;
   section?: string;
   tags?: string[];
+  robots?: string;
+  canonicalUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  twitterCard?: 'summary' | 'summary_large_image';
 }
 
 interface MainLayoutProps {
@@ -55,12 +60,18 @@ export function MainLayout({ title, description, seo, structuredData, children }
       if (el) el.setAttribute('content', content);
     };
 
+    const effectiveOgTitle = seo?.ogTitle?.trim() || title;
+    const effectiveOgDesc = seo?.ogDescription?.trim() || description;
+    const effectiveTwitterCard =
+      seo?.twitterCard === 'summary' ? 'summary' : 'summary_large_image';
+
     setMeta('meta[name="description"]', description);
-    setMeta('meta[property="og:title"]', title);
-    setMeta('meta[property="og:description"]', description);
+    setMeta('meta[property="og:title"]', effectiveOgTitle);
+    setMeta('meta[property="og:description"]', effectiveOgDesc);
     setMeta('meta[property="og:type"]', seo?.ogType || 'website');
-    setMeta('meta[name="twitter:title"]', title);
-    setMeta('meta[name="twitter:description"]', description);
+    setMeta('meta[name="twitter:title"]', effectiveOgTitle);
+    setMeta('meta[name="twitter:description"]', effectiveOgDesc);
+    upsertMetaTag('name', 'twitter:card', effectiveTwitterCard);
 
     upsertMetaTag(
       'name',
@@ -68,6 +79,7 @@ export function MainLayout({ title, description, seo, structuredData, children }
       seo?.keywords && seo.keywords.length > 0 ? seo.keywords.join(', ') : undefined
     );
     upsertMetaTag('name', 'author', seo?.author);
+    upsertMetaTag('name', 'robots', seo?.robots);
 
     const DEFAULT_OG_PATH = '/src/assets/images/og_social_card_1796923290505.jpg';
     const rawImg = seo?.image?.trim() || '';
@@ -114,13 +126,19 @@ export function MainLayout({ title, description, seo, structuredData, children }
       });
     }
 
+    const customCanonical =
+      seo?.canonicalUrl?.trim() && /^https?:\/\//i.test(seo.canonicalUrl.trim())
+        ? seo.canonicalUrl.trim()
+        : undefined;
+    const resolvedCanonical = customCanonical || currentUrl;
+
     let ogUrl = document.querySelector('meta[property="og:url"]');
     if (!ogUrl) {
       ogUrl = document.createElement('meta');
       ogUrl.setAttribute('property', 'og:url');
       document.head.appendChild(ogUrl);
     }
-    ogUrl.setAttribute('content', currentUrl);
+    ogUrl.setAttribute('content', resolvedCanonical);
 
     let canonical = document.querySelector('link[rel="canonical"]');
     if (!canonical) {
@@ -128,7 +146,7 @@ export function MainLayout({ title, description, seo, structuredData, children }
       canonical.setAttribute('rel', 'canonical');
       document.head.appendChild(canonical);
     }
-    canonical.setAttribute('href', currentUrl);
+    canonical.setAttribute('href', resolvedCanonical);
   }, [title, description, seo, location.pathname]);
 
   useEffect(() => {

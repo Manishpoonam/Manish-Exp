@@ -544,6 +544,8 @@ export function AdminPage() {
               busy={busy}
               blogPosts={blogPosts}
               defaultAuthor={siteSettings.ownerName || 'Manish Kumar Kashyap'}
+              authorPortraitUrl={siteSettings.portraitImageUrl}
+              defaultAuthorBio={siteSettings.heroSupportingDescription}
               onUpsertBlogPost={upsertBlogPost}
               onDeleteBlogPost={deleteBlogPost}
               onUploadImage={handleUploadImageAsset}

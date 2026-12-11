@@ -2,7 +2,11 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Mail, Rss, Sparkles } from 'lucide-react';
 import { type LiveBlogPost, type LiveSiteSettings } from '../../context/SiteDataContext';
-import { estimateReadingTimeMinutes, formatBlogDate } from '../../content/blog';
+import {
+  estimateReadingTimeMinutes,
+  formatBlogDate,
+  getBlogCardExcerpt,
+} from '../../content/blog';
 import { VERIFIED_EMAIL } from '../../config/social';
 import { ResolvedImg } from '../ResolvedImg';
 import {
@@ -10,10 +14,6 @@ import {
   GenerativeBentoCover,
   SpringBookmarkButton,
 } from './BlogBentoPrimitives';
-
-function getPostSummary(post: LiveBlogPost): string {
-  return (post.metaDescription || post.introduction || '').trim();
-}
 
 function getDisplayedAuthorRole(rawRole: string | undefined): string {
   const cleaned = (rawRole || '').trim();
@@ -69,6 +69,7 @@ export function FeaturedBentoTile({
             category={post.category}
             imageUrl={post.featuredImageUrl}
             imageAlt={post.featuredImageAlt}
+            focalPoint={post.featuredImageFocalPoint}
             priority
             scrim="top"
             viewTransitionName={
@@ -133,7 +134,7 @@ export function FeaturedBentoTile({
 
             {/* 3-line clamped excerpt */}
             <p className="mt-3 line-clamp-3 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]">
-              {getPostSummary(post)}
+              {getBlogCardExcerpt(post)}
             </p>
           </div>
 
@@ -209,6 +210,7 @@ export function StandardBentoTile({
             category={post.category}
             imageUrl={post.featuredImageUrl}
             imageAlt={post.featuredImageAlt}
+            focalPoint={post.featuredImageFocalPoint}
             viewTransitionName={
               transitioningSlug === post.slug ? 'blog-cover-morph' : undefined
             }
@@ -267,7 +269,7 @@ export function StandardBentoTile({
             </h2>
 
             <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
-              {getPostSummary(post)}
+              {getBlogCardExcerpt(post)}
             </p>
           </div>
 

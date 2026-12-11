@@ -356,13 +356,14 @@
     },
     "BlogPost": {
       "title": "BlogPost",
-      "description": "Full-featured SEO-optimized blog article with H2/H3 structured sections, focus/secondary keywords, featured image alt text, author metadata, category, reusable tags, related internal links, and external references.",
+      "description": "Full-featured SEO-optimized blog article with H2/H3 structured sections, focus/secondary keywords, featured image alt text, author metadata, category, reusable tags, related internal links, external references, optional card excerpt, scheduling, TOC toggle, and key takeaways.",
       "type": "object",
       "properties": {
         "slug": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 2, "maxLength": 200 },
         "seoTitle": { "type": "string", "maxLength": 160 },
         "metaDescription": { "type": "string", "maxLength": 320 },
+        "cardExcerpt": { "type": "string", "maxLength": 160 },
         "focusKeyword": { "type": "string", "maxLength": 120 },
         "secondaryKeywords": { "type": "array" },
         "featuredImageUrl": { "type": "string", "maxLength": 1000 },
@@ -372,6 +373,7 @@
         "authorBio": { "type": "string", "maxLength": 400 },
         "publishedDate": { "type": "string", "maxLength": 40 },
         "updatedDate": { "type": "string", "maxLength": 40 },
+        "scheduledAt": { "type": "string", "maxLength": 40 },
         "category": { "type": "string", "maxLength": 80 },
         "tags": { "type": "array" },
         "introduction": { "type": "string", "maxLength": 3000 },
@@ -381,8 +383,39 @@
         "relatedSlugs": { "type": "array" },
         "references": { "type": "array" },
         "featured": { "type": "boolean" },
-        "status": { "type": "string", "enum": ["published", "draft"] },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft", "scheduled", "unlisted", "archived"]
+        },
         "readingTimeMinutes": { "type": "number" },
+        "showToc": { "type": "boolean" },
+        "keyTakeaways": { "type": "array" },
+        "canonicalUrl": { "type": "string", "maxLength": 500 },
+        "noindex": { "type": "boolean" },
+        "ogTitle": { "type": "string", "maxLength": 160 },
+        "ogDescription": { "type": "string", "maxLength": 320 },
+        "ogImageUrl": { "type": "string", "maxLength": 1000 },
+        "twitterCard": { "type": "string", "enum": ["summary", "summary_large_image"] },
+        "featuredImageCredit": { "type": "string", "maxLength": 200 },
+        "featuredImageLicense": { "type": "string", "maxLength": 120 },
+        "featuredImageFocalPoint": {
+          "type": "string",
+          "enum": [
+            "top-left",
+            "top",
+            "top-right",
+            "left",
+            "center",
+            "right",
+            "bottom-left",
+            "bottom",
+            "bottom-right"
+          ]
+        },
+        "faqs": { "type": "array" },
+        "seriesName": { "type": "string", "maxLength": 120 },
+        "seriesPart": { "type": "number" },
+        "relatedMode": { "type": "string", "enum": ["auto", "manual", "hybrid"] },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["slug", "title", "status", "featured", "updatedAt"]

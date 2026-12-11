@@ -7,6 +7,11 @@ import {
   useSpring,
 } from 'motion/react';
 import { Bookmark } from 'lucide-react';
+import {
+  FOCAL_POINT_OBJECT_CLASS,
+  normalizeBlogFocalPoint,
+  type BlogFocalPoint,
+} from '../../content/blog';
 import { ResolvedImg } from '../ResolvedImg';
 
 /** Deterministic integer hash so every slug produces a distinct geometric cover */
@@ -181,6 +186,7 @@ interface GenerativeBentoCoverProps {
   category?: string;
   imageUrl?: string;
   imageAlt?: string;
+  focalPoint?: BlogFocalPoint;
   priority?: boolean;
   /** 'full' for text over bottom of image, 'top' for subtle top badge/bookmark legibility */
   scrim?: 'none' | 'top' | 'full';
@@ -198,6 +204,7 @@ export function GenerativeBentoCover({
   category,
   imageUrl,
   imageAlt,
+  focalPoint,
   priority = false,
   scrim = 'none',
   className = '',
@@ -216,6 +223,7 @@ export function GenerativeBentoCover({
     : 'transition-transform duration-500 ease-out group-hover:scale-[1.045]';
 
   const hasImage = Boolean(imageUrl && imageUrl.trim());
+  const objectPositionClass = FOCAL_POINT_OBJECT_CLASS[normalizeBlogFocalPoint(focalPoint)];
 
   return (
     <div
@@ -229,7 +237,7 @@ export function GenerativeBentoCover({
           loading={priority ? 'eager' : 'lazy'}
           fetchPriority={priority ? 'high' : undefined}
           referrerPolicy="no-referrer"
-          className={`absolute inset-0 h-full w-full object-cover object-center ${zoomClass}`}
+          className={`absolute inset-0 h-full w-full object-cover ${objectPositionClass} ${zoomClass}`}
         />
       ) : (
         <div aria-hidden="true" className={`absolute inset-0 h-full w-full ${zoomClass}`}>

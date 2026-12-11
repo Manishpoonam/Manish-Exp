@@ -547,6 +547,7 @@ service cloud.firestore {
           'title',
           'seoTitle',
           'metaDescription',
+          'cardExcerpt',
           'focusKeyword',
           'secondaryKeywords',
           'featuredImageUrl',
@@ -556,6 +557,7 @@ service cloud.firestore {
           'authorBio',
           'publishedDate',
           'updatedDate',
+          'scheduledAt',
           'category',
           'tags',
           'introduction',
@@ -567,14 +569,30 @@ service cloud.firestore {
           'featured',
           'status',
           'readingTimeMinutes',
+          'showToc',
+          'keyTakeaways',
+          'canonicalUrl',
+          'noindex',
+          'ogTitle',
+          'ogDescription',
+          'ogImageUrl',
+          'twitterCard',
+          'featuredImageCredit',
+          'featuredImageLicense',
+          'featuredImageFocalPoint',
+          'faqs',
+          'seriesName',
+          'seriesPart',
+          'relatedMode',
           'updatedAt'
         ]) &&
         data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 128 &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
-        data.status in ['published', 'draft'] &&
+        data.status in ['published', 'draft', 'scheduled', 'unlisted', 'archived'] &&
         data.featured is bool &&
         (!('seoTitle' in data) || (data.seoTitle is string && data.seoTitle.size() <= 160)) &&
         (!('metaDescription' in data) || (data.metaDescription is string && data.metaDescription.size() <= 320)) &&
+        (!('cardExcerpt' in data) || (data.cardExcerpt is string && data.cardExcerpt.size() <= 160)) &&
         (!('focusKeyword' in data) || (data.focusKeyword is string && data.focusKeyword.size() <= 120)) &&
         (!('secondaryKeywords' in data) || (data.secondaryKeywords is list && data.secondaryKeywords.size() <= 12 && (data.secondaryKeywords.size() == 0 || data.secondaryKeywords[0] is string))) &&
         (!('featuredImageUrl' in data) || (data.featuredImageUrl is string && data.featuredImageUrl.size() <= 1000)) &&
@@ -584,6 +602,7 @@ service cloud.firestore {
         (!('authorBio' in data) || (data.authorBio is string && data.authorBio.size() <= 400)) &&
         (!('publishedDate' in data) || (data.publishedDate is string && data.publishedDate.size() <= 40)) &&
         (!('updatedDate' in data) || (data.updatedDate is string && data.updatedDate.size() <= 40)) &&
+        (!('scheduledAt' in data) || (data.scheduledAt is string && data.scheduledAt.size() <= 40)) &&
         (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
         (!('tags' in data) || (data.tags is list && data.tags.size() <= 15 && (data.tags.size() == 0 || data.tags[0] is string))) &&
         (!('introduction' in data) || (data.introduction is string && data.introduction.size() <= 3000)) &&
@@ -593,6 +612,31 @@ service cloud.firestore {
         (!('relatedSlugs' in data) || (data.relatedSlugs is list && data.relatedSlugs.size() <= 8 && (data.relatedSlugs.size() == 0 || data.relatedSlugs[0] is string))) &&
         (!('references' in data) || (data.references is list && data.references.size() <= 12 && (data.references.size() == 0 || data.references[0] is map))) &&
         (!('readingTimeMinutes' in data) || (data.readingTimeMinutes is number && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 180)) &&
+        (!('showToc' in data) || data.showToc is bool) &&
+        (!('keyTakeaways' in data) || (data.keyTakeaways is list && data.keyTakeaways.size() <= 8 && (data.keyTakeaways.size() == 0 || data.keyTakeaways[0] is string))) &&
+        (!('canonicalUrl' in data) || (data.canonicalUrl is string && data.canonicalUrl.size() <= 500)) &&
+        (!('noindex' in data) || data.noindex is bool) &&
+        (!('ogTitle' in data) || (data.ogTitle is string && data.ogTitle.size() <= 160)) &&
+        (!('ogDescription' in data) || (data.ogDescription is string && data.ogDescription.size() <= 320)) &&
+        (!('ogImageUrl' in data) || (data.ogImageUrl is string && data.ogImageUrl.size() <= 1000)) &&
+        (!('twitterCard' in data) || data.twitterCard in ['summary', 'summary_large_image']) &&
+        (!('featuredImageCredit' in data) || (data.featuredImageCredit is string && data.featuredImageCredit.size() <= 200)) &&
+        (!('featuredImageLicense' in data) || (data.featuredImageLicense is string && data.featuredImageLicense.size() <= 120)) &&
+        (!('featuredImageFocalPoint' in data) || data.featuredImageFocalPoint in [
+          'top-left',
+          'top',
+          'top-right',
+          'left',
+          'center',
+          'right',
+          'bottom-left',
+          'bottom',
+          'bottom-right'
+        ]) &&
+        (!('faqs' in data) || (data.faqs is list && data.faqs.size() <= 12 && (data.faqs.size() == 0 || data.faqs[0] is map))) &&
+        (!('seriesName' in data) || (data.seriesName is string && data.seriesName.size() <= 120)) &&
+        (!('seriesPart' in data) || (data.seriesPart is number && data.seriesPart >= 1 && data.seriesPart <= 99)) &&
+        (!('relatedMode' in data) || data.relatedMode in ['auto', 'manual', 'hybrid']) &&
         data.updatedAt is timestamp;
     }
 
@@ -685,9 +729,9 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(assetId);
     }
 
-    // Editorial Blog Articles (Public read when published; Admin full CRUD)
+    // Editorial Blog Articles (Public list when published; direct get for published/unlisted; Admin full CRUD)
     match /blogPosts/{postId} {
-      allow get: if isValidId(postId) && (isAdmin() || (resource != null && existing().status == 'published'));
+      allow get: if isValidId(postId) && (isAdmin() || (resource != null && existing().status in ['published', 'unlisted']));
       allow list: if isAdmin() || existing().status == 'published';
       allow create: if isAdmin() && isValidId(postId) && isValidBlogPost(incoming()) && incoming().slug == postId;
       allow update: if isAdmin() && isValidId(postId) && isValidBlogPost(incoming()) && incoming().slug == postId;

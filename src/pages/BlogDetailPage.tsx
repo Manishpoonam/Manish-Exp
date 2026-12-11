@@ -5,11 +5,15 @@ import {
   ArrowRight,
   Bookmark,
   Check,
+  ChevronDown,
   ChevronRight,
   Clock,
   ExternalLink,
+  HelpCircle,
+  Layers,
   Link2,
   List,
+  ListChecks,
   MessageCircle,
   Share2,
   ThumbsDown,
@@ -19,13 +23,17 @@ import { motion, useReducedMotion, useScroll } from 'motion/react';
 import { MainLayout } from '../layouts/MainLayout';
 import { ResolvedImg } from '../components/ResolvedImg';
 import { BlogCoverVisual } from '../components/BlogCoverVisual';
-import { useSiteData } from '../context/SiteDataContext';
+import { useSiteData, type LiveBlogPost } from '../context/SiteDataContext';
 import {
+  BLOG_POST_STATUS_LABELS,
   estimateBlogWordCount,
   estimateReadingTimeMinutes,
   formatBlogDate,
+  getBlogCardExcerpt,
+  normalizeBlogRelatedMode,
   slugifyBlogText,
 } from '../content/blog';
+import { renderRichBodyBlocks } from '../components/blog/blogRichBody';
 import { isSafeExternalHttpUrl } from '../lib/mediaUtils';
 
 const BOOKMARKS_KEY = 'tme-blog-bookmarks';
@@ -60,50 +68,9 @@ function readFeedbackMap(): Record<string, FeedbackVote> {
   }
 }
 
-function renderRichBodyBlocks(body: string) {
-  const chunks = body
-    .split(/\n{2,}/)
-    .map((c) => c.trim())
-    .filter(Boolean);
-
-  return chunks.map((chunk, idx) => {
-    const lines = chunk.split('\n').map((l) => l.trim());
-    const isBulletList = lines.length > 0 && lines.every((l) => /^[-*•]\s+/.test(l));
-    if (isBulletList) {
-      return (
-        <ul key={idx} className="my-5 list-disc space-y-2.5 pl-6 text-[var(--ink)]/90">
-          {lines.map((line, li) => (
-            <li key={li} className="leading-[1.8]">
-              {line.replace(/^[-*•]\s+/, '')}
-            </li>
-          ))}
-        </ul>
-      );
-    }
-
-    const isQuote = lines.length > 0 && lines.every((l) => l.startsWith('>'));
-    if (isQuote) {
-      return (
-        <blockquote
-          key={idx}
-          className="my-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-6 py-5 font-editorial text-lg italic leading-relaxed text-[var(--ink)]"
-        >
-          {lines.map((l) => l.replace(/^>\s?/, '')).join(' ')}
-        </blockquote>
-      );
-    }
-
-    return (
-      <p key={idx} className="leading-[1.85] text-[var(--ink)]/90">
-        {chunk}
-      </p>
-    );
-  });
-}
-
 export function BlogDetailPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { siteSettings, blogPosts, isAdmin } = useSiteData();
+  const { siteSettings, blogPosts, isAdmin, fetchDirectBlogPostBySlug } = useSiteData();
   const shouldReduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll();
 
@@ -111,6 +78,8 @@ export function BlogDetailPage() {
   const [feedbackMap, setFeedbackMap] = useState<Record<string, FeedbackVote>>(readFeedbackMap);
   const [copiedLink, setCopiedLink] = useState(false);
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
+  const [directPost, setDirectPost] = useState<LiveBlogPost | null>(null);
+  const [checkingDirectPost, setCheckingDirectPost] = useState(false);
 
   const visiblePosts = useMemo(
     () => blogPosts.filter((p) => p.status === 'published' || isAdmin),
@@ -122,10 +91,43 @@ export function BlogDetailPage() {
     [blogPosts]
   );
 
-  const post = useMemo(
+  const matchedVisiblePost = useMemo(
     () => visiblePosts.find((p) => p.slug === slug),
     [visiblePosts, slug]
   );
+
+  // Direct-link lookup so `unlisted` articles work via /blog/:slug for non-admin visitors
+  useEffect(() => {
+    let active = true;
+    if (!slug || matchedVisiblePost || isAdmin) {
+      setDirectPost(null);
+      setCheckingDirectPost(false);
+      return;
+    }
+
+    setCheckingDirectPost(true);
+    fetchDirectBlogPostBySlug(slug)
+      .then((found) => {
+        if (!active) return;
+        if (found && (found.status === 'published' || found.status === 'unlisted')) {
+          setDirectPost(found);
+        } else {
+          setDirectPost(null);
+        }
+      })
+      .catch(() => {
+        if (active) setDirectPost(null);
+      })
+      .finally(() => {
+        if (active) setCheckingDirectPost(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [slug, matchedVisiblePost, isAdmin, fetchDirectBlogPostBySlug]);
+
+  const post = matchedVisiblePost || directPost;
 
   const tocItems = useMemo(() => {
     if (!post) return [];
@@ -149,8 +151,8 @@ export function BlogDetailPage() {
     return items;
   }, [post]);
 
-  // Show Table of Contents automatically when the article has 2+ headings
-  const showToc = tocItems.length >= 2;
+  // Show Table of Contents when enabled (default true) and the article has 2+ headings
+  const showToc = Boolean(post && post.showToc !== false && tocItems.length >= 2);
 
   useEffect(() => {
     if (!showToc) return;
@@ -171,6 +173,23 @@ export function BlogDetailPage() {
 
     return () => observer.disconnect();
   }, [tocItems, showToc]);
+
+  if (!post && checkingDirectPost) {
+    return (
+      <MainLayout
+        title={`Loading Article — Blog · ${siteSettings.ownerName}`}
+        description="Loading blog article."
+      >
+        <div className="mx-auto max-w-[760px] px-5 py-28 sm:px-8">
+          <div className="space-y-4 animate-pulse">
+            <div className="h-4 w-28 rounded bg-[var(--surface-subtle)]" />
+            <div className="h-10 w-3/4 rounded bg-[var(--surface-subtle)]" />
+            <div className="h-5 w-full rounded bg-[var(--surface-subtle)]" />
+          </div>
+        </div>
+      </MainLayout>
+    );
+  }
 
   if (!post) {
     return (
@@ -245,12 +264,19 @@ export function BlogDetailPage() {
       ? publishedPosts[currentPublishedIndex + 1]
       : undefined;
 
-  // Related articles: CMS-picked internal links first, then scored by category & shared topics
+  // Related articles respecting post.relatedMode ('hybrid' | 'manual' | 'auto')
   const relatedArticles = (() => {
-    const picked = (post.relatedSlugs || [])
-      .map((relSlug) => publishedPosts.find((p) => p.slug === relSlug && p.slug !== post.slug))
-      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    const mode = normalizeBlogRelatedMode(post.relatedMode);
+    const picked =
+      mode === 'auto'
+        ? []
+        : (post.relatedSlugs || [])
+            .map((relSlug) =>
+              publishedPosts.find((p) => p.slug === relSlug && p.slug !== post.slug)
+            )
+            .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
+    if (mode === 'manual') return picked.slice(0, 3);
     if (picked.length >= 3) return picked.slice(0, 3);
 
     const used = new Set([post.slug, ...picked.map((p) => p.slug)]);
@@ -270,6 +296,27 @@ export function BlogDetailPage() {
     return [...picked, ...candidates.map((c) => c.post)].slice(0, 3);
   })();
 
+  // Multi-part Series navigation (when seriesName is configured)
+  const seriesNameClean = (post.seriesName || '').trim();
+  const seriesPosts = seriesNameClean
+    ? visiblePosts
+        .filter(
+          (p) => (p.seriesName || '').trim().toLowerCase() === seriesNameClean.toLowerCase()
+        )
+        .sort((a, b) => {
+          const partA = a.seriesPart ?? 999;
+          const partB = b.seriesPart ?? 999;
+          if (partA !== partB) return partA - partB;
+          return (a.publishedDate || '').localeCompare(b.publishedDate || '');
+        })
+    : [];
+  const currentSeriesIdx = seriesPosts.findIndex((p) => p.slug === post.slug);
+  const seriesPrevPost = currentSeriesIdx > 0 ? seriesPosts[currentSeriesIdx - 1] : undefined;
+  const seriesNextPost =
+    currentSeriesIdx >= 0 && currentSeriesIdx < seriesPosts.length - 1
+      ? seriesPosts[currentSeriesIdx + 1]
+      : undefined;
+
   const wordCount = estimateBlogWordCount(post);
   const readMinutes = post.readingTimeMinutes || estimateReadingTimeMinutes(post);
   const pageTitle = post.seoTitle?.trim()
@@ -288,82 +335,139 @@ export function BlogDetailPage() {
     )
   );
 
-  const canonicalUrl = `${window.location.origin}/blog/${post.slug}`;
-  const publicFeaturedImage =
-    post.featuredImageUrl && /^https?:\/\//i.test(post.featuredImageUrl)
-      ? post.featuredImageUrl
-      : post.featuredImageUrl && post.featuredImageUrl.startsWith('/')
-        ? `${window.location.origin}${post.featuredImageUrl}`
-        : undefined;
+  const customCanonical =
+    post.canonicalUrl?.trim() && isSafeExternalHttpUrl(post.canonicalUrl.trim())
+      ? post.canonicalUrl.trim()
+      : undefined;
+  const canonicalUrl = customCanonical || `${window.location.origin}/blog/${post.slug}`;
+
+  const toPublicImageUrl = (raw?: string): string | undefined => {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return undefined;
+    const fsMatch = /^firestore-media:\/\/([a-zA-Z0-9_-]{2,128})$/.exec(trimmed);
+    if (fsMatch) {
+      return `${window.location.origin}/api/media/${encodeURIComponent(fsMatch[1])}`;
+    }
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (trimmed.startsWith('/')) return `${window.location.origin}${trimmed}`;
+    return undefined;
+  };
+
+  const publicFeaturedImage = toPublicImageUrl(post.featuredImageUrl);
+  const publicOgImage = toPublicImageUrl(post.ogImageUrl) || publicFeaturedImage;
+  const publicAuthorPortrait = toPublicImageUrl(siteSettings.portraitImageUrl);
+
+  const authorName = (post.author || siteSettings.ownerName).trim();
+  const isOwnerAuthor =
+    authorName.toLowerCase() === (siteSettings.ownerName || '').trim().toLowerCase();
+  const ownerSameAs = [
+    siteSettings.githubUrl,
+    siteSettings.linkedinUrl,
+    siteSettings.instagramUrl,
+    siteSettings.youtubeUrl,
+  ].filter((u) => isSafeExternalHttpUrl(u));
+
+  const authorPersonSchema: Record<string, unknown> = {
+    '@type': 'Person',
+    name: authorName,
+    url: `${window.location.origin}/about`,
+    description:
+      post.authorBio?.trim() || (isOwnerAuthor ? siteSettings.heroSupportingDescription : undefined),
+    ...(isOwnerAuthor && siteSettings.professionalFocusRole
+      ? { jobTitle: siteSettings.professionalFocusRole }
+      : {}),
+    ...(isOwnerAuthor && publicAuthorPortrait ? { image: publicAuthorPortrait } : {}),
+    ...(isOwnerAuthor && ownerSameAs.length > 0 ? { sameAs: ownerSameAs } : {}),
+  };
 
   const validReferences = (post.references || []).filter(
     (ref) => ref.title?.trim() && isSafeExternalHttpUrl(ref.url)
   );
 
-  // Automatic Schema.org BlogPosting + BreadcrumbList JSON-LD populated from CMS fields
+  const validFaqs = (post.faqs || []).filter(
+    (item) => item.question?.trim() && item.answer?.trim()
+  );
+
+  // Automatic Schema.org BlogPosting + BreadcrumbList (+ optional FAQPage) JSON-LD
+  const graphNodes: Array<Record<string, unknown>> = [
+    {
+      '@type': 'BlogPosting',
+      mainEntityOfPage: {
+        '@type': 'WebPage',
+        '@id': canonicalUrl,
+      },
+      headline: post.title,
+      alternativeHeadline: post.seoTitle || undefined,
+      description: metaDesc,
+      ...(publicFeaturedImage
+        ? {
+            image: {
+              '@type': 'ImageObject',
+              url: publicFeaturedImage,
+              description: post.featuredImageAlt || post.title,
+              ...(post.featuredImageCredit?.trim()
+                ? { creditText: post.featuredImageCredit.trim() }
+                : {}),
+            },
+          }
+        : {}),
+      author: authorPersonSchema,
+      publisher: {
+        '@type': 'Person',
+        name: siteSettings.ownerName,
+        url: window.location.origin,
+        ...(publicAuthorPortrait ? { image: publicAuthorPortrait } : {}),
+      },
+      datePublished: post.publishedDate || undefined,
+      dateModified: post.updatedDate || post.publishedDate || undefined,
+      articleSection: post.category || 'General',
+      keywords: allKeywords.join(', '),
+      wordCount,
+      timeRequired: `PT${readMinutes}M`,
+      inLanguage: 'en',
+      url: canonicalUrl,
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: window.location.origin,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Blog',
+          item: `${window.location.origin}/blog`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: post.title,
+          item: canonicalUrl,
+        },
+      ],
+    },
+  ];
+
+  if (validFaqs.length > 0) {
+    graphNodes.push({
+      '@type': 'FAQPage',
+      mainEntity: validFaqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question.trim(),
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer.trim(),
+        },
+      })),
+    });
+  }
+
   const structuredData: Record<string, unknown> = {
-    '@graph': [
-      {
-        '@type': 'BlogPosting',
-        mainEntityOfPage: {
-          '@type': 'WebPage',
-          '@id': canonicalUrl,
-        },
-        headline: post.title,
-        alternativeHeadline: post.seoTitle || undefined,
-        description: metaDesc,
-        ...(publicFeaturedImage
-          ? {
-              image: {
-                '@type': 'ImageObject',
-                url: publicFeaturedImage,
-                description: post.featuredImageAlt || post.title,
-              },
-            }
-          : {}),
-        author: {
-          '@type': 'Person',
-          name: post.author || siteSettings.ownerName,
-          url: `${window.location.origin}/about`,
-        },
-        publisher: {
-          '@type': 'Person',
-          name: siteSettings.ownerName,
-          url: window.location.origin,
-        },
-        datePublished: post.publishedDate || undefined,
-        dateModified: post.updatedDate || post.publishedDate || undefined,
-        articleSection: post.category || 'General',
-        keywords: allKeywords.join(', '),
-        wordCount,
-        timeRequired: `PT${readMinutes}M`,
-        inLanguage: 'en',
-        url: canonicalUrl,
-      },
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: window.location.origin,
-          },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'Blog',
-            item: `${window.location.origin}/blog`,
-          },
-          {
-            '@type': 'ListItem',
-            position: 3,
-            name: post.title,
-            item: canonicalUrl,
-          },
-        ],
-      },
-    ],
+    '@graph': graphNodes,
   };
 
   const shareUrlEncoded = encodeURIComponent(canonicalUrl);
@@ -371,6 +475,8 @@ export function BlogDetailPage() {
     `${post.title} — ${canonicalUrl}`
   )}`;
   const linkedinShareUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${shareUrlEncoded}`;
+  const effectiveRobots =
+    post.noindex || post.status !== 'published' ? 'noindex, nofollow' : undefined;
 
   return (
     <MainLayout
@@ -380,12 +486,17 @@ export function BlogDetailPage() {
         ogType: 'article',
         keywords: allKeywords,
         author: post.author || siteSettings.ownerName,
-        image: publicFeaturedImage,
+        image: publicOgImage,
         imageAlt: post.featuredImageAlt || post.title,
         publishedTime: post.publishedDate || undefined,
         modifiedTime: post.updatedDate || post.publishedDate || undefined,
         section: post.category,
         tags: post.tags,
+        robots: effectiveRobots,
+        canonicalUrl: customCanonical,
+        ogTitle: post.ogTitle?.trim() || undefined,
+        ogDescription: post.ogDescription?.trim() || undefined,
+        twitterCard: post.twitterCard,
       }}
       structuredData={structuredData}
     >
@@ -426,11 +537,13 @@ export function BlogDetailPage() {
               </Link>
             </>
           )}
-          {post.status === 'draft' && (
+          {post.status !== 'published' && (
             <>
               <span aria-hidden="true">·</span>
               <span className="font-mono font-medium uppercase text-[var(--warning)]">
-                Draft Preview
+                {post.status === 'unlisted'
+                  ? 'Unlisted Link'
+                  : `${BLOG_POST_STATUS_LABELS[post.status]} Preview`}
               </span>
             </>
           )}
@@ -572,6 +685,78 @@ export function BlogDetailPage() {
           </div>
         </header>
 
+        {/* Optional Multi-Part Series Banner */}
+        {seriesNameClean && (
+          <section
+            aria-label={`Article series: ${seriesNameClean}`}
+            className="mt-8 max-w-4xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent)]">
+                <Layers className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Series: {seriesNameClean}
+                  {post.seriesPart ? ` · Part ${post.seriesPart}` : ''}
+                  {seriesPosts.length > 1 ? ` of ${seriesPosts.length}` : ''}
+                </span>
+              </div>
+              {(seriesPrevPost || seriesNextPost) && (
+                <div className="flex items-center gap-3 text-xs">
+                  {seriesPrevPost && (
+                    <Link
+                      to={`/blog/${seriesPrevPost.slug}`}
+                      className="inline-flex items-center gap-1 font-medium text-[var(--ink-secondary)] hover:text-[var(--accent)]"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Previous part</span>
+                    </Link>
+                  )}
+                  {seriesNextPost && (
+                    <Link
+                      to={`/blog/${seriesNextPost.slug}`}
+                      className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
+                    >
+                      <span>Next part</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {seriesPosts.length > 1 && (
+              <ol className="mt-3 grid grid-cols-1 gap-1.5 border-t border-[var(--border)] pt-3 sm:grid-cols-2">
+                {seriesPosts.map((sp, i) => {
+                  const isCurrent = sp.slug === post.slug;
+                  const partLabel = sp.seriesPart ? `Part ${sp.seriesPart}` : `#${i + 1}`;
+                  return (
+                    <li key={sp.slug} className="min-w-0 text-xs">
+                      {isCurrent ? (
+                        <span className="inline-flex max-w-full items-center gap-1.5 font-semibold text-[var(--ink)]">
+                          <span className="font-mono text-[11px] text-[var(--accent)]">
+                            {partLabel}:
+                          </span>
+                          <span className="truncate">{sp.title}</span>
+                        </span>
+                      ) : (
+                        <Link
+                          to={`/blog/${sp.slug}`}
+                          className="inline-flex max-w-full items-center gap-1.5 text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent)]"
+                        >
+                          <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                            {partLabel}:
+                          </span>
+                          <span className="truncate">{sp.title}</span>
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+        )}
+
         {/* Featured Cover Image (Consistent 16:9 Editorial Visual with Zero Duplicate Text) */}
         <figure className="mt-9 max-w-4xl">
           <div className="overflow-hidden rounded-2xl border border-[var(--border)]">
@@ -580,13 +765,23 @@ export function BlogDetailPage() {
               imageAlt={post.featuredImageAlt || post.title}
               title={post.title}
               category={post.category}
+              focalPoint={post.featuredImageFocalPoint}
               ratio="16/9"
               priority
             />
           </div>
-          {post.featuredImageCaption && (
-            <figcaption className="mt-2.5 text-xs leading-relaxed text-[var(--ink-muted)]">
-              {post.featuredImageCaption}
+          {(post.featuredImageCaption ||
+            post.featuredImageCredit ||
+            post.featuredImageLicense) && (
+            <figcaption className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs leading-relaxed text-[var(--ink-muted)]">
+              {post.featuredImageCaption && <span>{post.featuredImageCaption}</span>}
+              {(post.featuredImageCredit || post.featuredImageLicense) && (
+                <span className="font-mono text-[11px]">
+                  {[post.featuredImageCredit?.trim(), post.featuredImageLicense?.trim()]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              )}
             </figcaption>
           )}
         </figure>
@@ -621,6 +816,33 @@ export function BlogDetailPage() {
         {/* Main Content + Sticky Desktop TOC */}
         <div className="mt-10 grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-8">
+            {/* Optional Key Takeaways Box */}
+            {post.keyTakeaways && post.keyTakeaways.filter((t) => t.trim()).length > 0 && (
+              <section
+                aria-label="Key takeaways"
+                className="mb-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6"
+              >
+                <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--accent)]">
+                  <ListChecks className="h-4 w-4" aria-hidden="true" />
+                  <span>Key Takeaways</span>
+                </p>
+                <ul className="mt-3.5 space-y-2.5 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
+                  {post.keyTakeaways
+                    .map((t) => t.trim())
+                    .filter(Boolean)
+                    .map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]"
+                        />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            )}
+
             {/* Useful Introduction */}
             {post.introduction && (
               <section aria-label="Introduction" className="space-y-5 text-[17px]">
@@ -693,6 +915,41 @@ export function BlogDetailPage() {
                 </h2>
                 <div className="mt-4 space-y-4 text-[16px]">
                   {renderRichBodyBlocks(post.conclusion)}
+                </div>
+              </section>
+            )}
+
+            {/* Optional Frequently Asked Questions (Matches FAQPage JSON-LD) */}
+            {validFaqs.length > 0 && (
+              <section
+                id="article-faq"
+                aria-labelledby="article-faq-heading"
+                className="mt-10 scroll-mt-24 space-y-4"
+              >
+                <div className="flex items-center gap-2">
+                  <HelpCircle className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                  <h2
+                    id="article-faq-heading"
+                    className="font-editorial text-2xl font-medium tracking-[-0.02em] text-[var(--ink)]"
+                  >
+                    Frequently Asked Questions
+                  </h2>
+                </div>
+                <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+                  {validFaqs.map((faq, idx) => (
+                    <details key={idx} className="group p-5">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-[var(--ink)] sm:text-[15px]">
+                        <span>{faq.question}</span>
+                        <ChevronDown
+                          className="h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-200 group-open:rotate-180"
+                          aria-hidden="true"
+                        />
+                      </summary>
+                      <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                        {faq.answer}
+                      </p>
+                    </details>
+                  ))}
                 </div>
               </section>
             )}
@@ -814,27 +1071,37 @@ export function BlogDetailPage() {
                   References &amp; Further Reading
                 </h2>
                 <ul className="mt-4 space-y-3">
-                  {validReferences.map((ref, idx) => (
-                    <li
-                      key={`${ref.url}-${idx}`}
-                      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5"
-                    >
-                      <a
-                        href={ref.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink)] transition-colors hover:text-[var(--accent)]"
+                  {validReferences.map((ref, idx) => {
+                    const openNewTab = ref.newTab !== false;
+                    const relTokens = ['noopener', 'noreferrer'];
+                    if (ref.rel === 'nofollow') relTokens.push('nofollow');
+                    if (ref.rel === 'sponsored') relTokens.push('sponsored');
+                    const relValue = relTokens.join(' ');
+
+                    return (
+                      <li
+                        key={`${ref.url}-${idx}`}
+                        className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5"
                       >
-                        <span>{ref.title}</span>
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      </a>
-                      {ref.note && (
-                        <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                          {ref.note}
-                        </p>
-                      )}
-                    </li>
-                  ))}
+                        <a
+                          href={ref.url}
+                          target={openNewTab ? '_blank' : undefined}
+                          rel={relValue}
+                          className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink)] transition-colors hover:text-[var(--accent)]"
+                        >
+                          <span>{ref.title}</span>
+                          {openNewTab && (
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                        </a>
+                        {ref.note && (
+                          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                            {ref.note}
+                          </p>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             )}
@@ -1012,6 +1279,7 @@ export function BlogDetailPage() {
                       imageAlt={rel.featuredImageAlt || rel.title}
                       title={rel.title}
                       category={rel.category}
+                      focalPoint={rel.featuredImageFocalPoint}
                       ratio="4/3"
                     />
                     <div className="flex flex-1 flex-col justify-between p-5">
@@ -1038,7 +1306,7 @@ export function BlogDetailPage() {
                           </Link>
                         </h3>
                         <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                          {rel.metaDescription || rel.introduction}
+                          {getBlogCardExcerpt(rel)}
                         </p>
                       </div>
                       <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)]">

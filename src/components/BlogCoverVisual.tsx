@@ -1,3 +1,8 @@
+import {
+  FOCAL_POINT_OBJECT_CLASS,
+  normalizeBlogFocalPoint,
+  type BlogFocalPoint,
+} from '../content/blog';
 import { ResolvedImg } from './ResolvedImg';
 
 interface BlogCoverVisualProps {
@@ -5,6 +10,7 @@ interface BlogCoverVisualProps {
   imageAlt?: string;
   title: string;
   category?: string;
+  focalPoint?: BlogFocalPoint;
   priority?: boolean;
   /** Consistent card aspect ratio: '4/3' (default), '5/4' (featured), or '16/9' (article hero) */
   ratio?: '4/3' | '5/4' | '16/9';
@@ -446,12 +452,14 @@ export function BlogCoverVisual({
   imageAlt,
   title,
   category,
+  focalPoint,
   priority = false,
   ratio = '4/3',
   className = '',
 }: BlogCoverVisualProps) {
   const variant = pickArtworkVariant(category);
   const ratioClass = RATIO_CLASS[ratio];
+  const objectPositionClass = FOCAL_POINT_OBJECT_CLASS[normalizeBlogFocalPoint(focalPoint)];
 
   return (
     <div
@@ -463,7 +471,7 @@ export function BlogCoverVisual({
           alt={imageAlt?.trim() || title}
           loading={priority ? 'eager' : 'lazy'}
           fetchPriority={priority ? 'high' : undefined}
-          className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+          className={`h-full w-full object-cover ${objectPositionClass} transition-transform duration-500 ease-out group-hover:scale-[1.03]`}
         />
       ) : (
         <EditorialBlogArtwork variant={variant} />

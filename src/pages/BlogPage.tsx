@@ -14,7 +14,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'motion/react';
 import { MainLayout } from '../layouts/MainLayout';
 import { useSiteData, type LiveBlogPost } from '../context/SiteDataContext';
-import { estimateReadingTimeMinutes } from '../content/blog';
+import { estimateReadingTimeMinutes, getBlogCardExcerpt } from '../content/blog';
 import {
   BlogBentoSkeleton,
   BlogEmptyIllustration,
@@ -49,10 +49,6 @@ function readBookmarks(): string[] {
   } catch {
     return [];
   }
-}
-
-function getPostSummary(post: LiveBlogPost): string {
-  return (post.metaDescription || post.introduction || '').trim();
 }
 
 export function BlogPage() {
@@ -399,7 +395,7 @@ export function BlogPage() {
       blogPost: publishedPosts.slice(0, 20).map((post) => ({
         '@type': 'BlogPosting',
         headline: post.title,
-        description: getPostSummary(post),
+        description: getBlogCardExcerpt(post),
         datePublished: post.publishedDate || undefined,
         dateModified: post.updatedDate || post.publishedDate || undefined,
         url: `${window.location.origin}/blog/${post.slug}`,

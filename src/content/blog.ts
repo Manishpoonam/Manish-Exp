@@ -10,10 +10,97 @@ export interface BlogSection {
   imageCaption?: string;
 }
 
+export type BlogReferenceRel = 'default' | 'nofollow' | 'sponsored';
+
 export interface BlogReferenceLink {
   title: string;
   url: string;
   note?: string;
+  /** Optional external link relationship attribute ('nofollow' or 'sponsored'). */
+  rel?: BlogReferenceRel;
+  /** Optional target toggle (defaults to true -> opens in new tab). */
+  newTab?: boolean;
+}
+
+export type BlogTwitterCard = 'summary' | 'summary_large_image';
+
+export type BlogFocalPoint =
+  | 'top-left'
+  | 'top'
+  | 'top-right'
+  | 'left'
+  | 'center'
+  | 'right'
+  | 'bottom-left'
+  | 'bottom'
+  | 'bottom-right';
+
+export const BLOG_FOCAL_POINT_OPTIONS: Array<{ value: BlogFocalPoint; label: string }> = [
+  { value: 'top-left', label: 'Top Left' },
+  { value: 'top', label: 'Top Center' },
+  { value: 'top-right', label: 'Top Right' },
+  { value: 'left', label: 'Center Left' },
+  { value: 'center', label: 'Center' },
+  { value: 'right', label: 'Center Right' },
+  { value: 'bottom-left', label: 'Bottom Left' },
+  { value: 'bottom', label: 'Bottom Center' },
+  { value: 'bottom-right', label: 'Bottom Right' },
+];
+
+export const FOCAL_POINT_OBJECT_CLASS: Record<BlogFocalPoint, string> = {
+  'top-left': 'object-left-top',
+  top: 'object-top',
+  'top-right': 'object-right-top',
+  left: 'object-left',
+  center: 'object-center',
+  right: 'object-right',
+  'bottom-left': 'object-left-bottom',
+  bottom: 'object-bottom',
+  'bottom-right': 'object-right-bottom',
+};
+
+export function normalizeBlogFocalPoint(raw: unknown): BlogFocalPoint {
+  if (typeof raw === 'string' && raw in FOCAL_POINT_OBJECT_CLASS) {
+    return raw as BlogFocalPoint;
+  }
+  return 'center';
+}
+
+export interface BlogFaqItem {
+  question: string;
+  answer: string;
+}
+
+export type BlogRelatedMode = 'auto' | 'manual' | 'hybrid';
+
+export function normalizeBlogRelatedMode(raw: unknown): BlogRelatedMode {
+  if (raw === 'auto' || raw === 'manual' || raw === 'hybrid') {
+    return raw;
+  }
+  return 'hybrid';
+}
+
+export type BlogPostStatus = 'published' | 'draft' | 'scheduled' | 'unlisted' | 'archived';
+
+export const BLOG_POST_STATUS_LABELS: Record<BlogPostStatus, string> = {
+  published: 'Published',
+  draft: 'Draft',
+  scheduled: 'Scheduled',
+  unlisted: 'Unlisted',
+  archived: 'Archived',
+};
+
+export function normalizeBlogStatus(raw: unknown): BlogPostStatus {
+  if (
+    raw === 'published' ||
+    raw === 'draft' ||
+    raw === 'scheduled' ||
+    raw === 'unlisted' ||
+    raw === 'archived'
+  ) {
+    return raw;
+  }
+  return 'published';
 }
 
 export interface BlogPost {
@@ -39,8 +126,42 @@ export interface BlogPost {
   relatedSlugs: string[];
   references: BlogReferenceLink[];
   featured: boolean;
-  status: 'published' | 'draft';
+  status: BlogPostStatus;
   readingTimeMinutes?: number;
+  /** Optional card-specific summary (max 160 chars). Falls back to metaDescription / introduction when absent. */
+  cardExcerpt?: string;
+  /** Optional ISO local date-time string when status === 'scheduled' (e.g. '2026-12-20T09:00'). */
+  scheduledAt?: string;
+  /** Optional Table of Contents visibility override. Defaults to automatic (true when 2+ headings). */
+  showToc?: boolean;
+  /** Optional concise Key Takeaways bullet list rendered near the top of the article. */
+  keyTakeaways?: string[];
+  /** Optional canonical URL override (e.g. when cross-posting from another canonical publication). */
+  canonicalUrl?: string;
+  /** Optional robots noindex flag to exclude an article from search engine indexing. */
+  noindex?: boolean;
+  /** Optional OpenGraph / social share title override. */
+  ogTitle?: string;
+  /** Optional OpenGraph / social share description override. */
+  ogDescription?: string;
+  /** Optional custom OpenGraph / social share image URL (defaults to featuredImageUrl). */
+  ogImageUrl?: string;
+  /** Optional Twitter / X card style override (defaults to 'summary_large_image'). */
+  twitterCard?: BlogTwitterCard;
+  /** Optional photo credit / attribution for the featured cover image. */
+  featuredImageCredit?: string;
+  /** Optional photo license label (e.g. 'Original Photo', 'CC BY 4.0'). */
+  featuredImageLicense?: string;
+  /** Optional 9-point visual focal point alignment for cover cropping. */
+  featuredImageFocalPoint?: BlogFocalPoint;
+  /** Optional FAQ block rendered as an accordion and injected into FAQPage JSON-LD. */
+  faqs?: BlogFaqItem[];
+  /** Optional multi-part series name grouping related articles in sequence. */
+  seriesName?: string;
+  /** Optional 1-indexed part number within the article series. */
+  seriesPart?: number;
+  /** Optional related-articles strategy ('hybrid' = manual + auto, 'manual', or 'auto'). */
+  relatedMode?: BlogRelatedMode;
 }
 
 export const STARTER_BLOG_CATEGORIES: string[] = [
@@ -62,6 +183,55 @@ export const STARTER_BLOG_TAGS: string[] = [
   'Architecture',
 ];
 
+const BLOG_SLUG_STOPWORDS = new Set([
+  'a',
+  'an',
+  'the',
+  'and',
+  'or',
+  'but',
+  'for',
+  'nor',
+  'so',
+  'yet',
+  'at',
+  'by',
+  'from',
+  'in',
+  'into',
+  'of',
+  'on',
+  'onto',
+  'to',
+  'with',
+  'as',
+  'is',
+  'are',
+  'was',
+  'were',
+  'be',
+  'been',
+  'being',
+  'how',
+  'what',
+  'why',
+  'when',
+  'where',
+  'who',
+  'which',
+  'that',
+  'this',
+  'these',
+  'those',
+  'your',
+  'my',
+  'our',
+  'their',
+  'its',
+  'it',
+  'about',
+]);
+
 export function slugifyBlogText(value: string): string {
   return value
     .trim()
@@ -73,19 +243,44 @@ export function slugifyBlogText(value: string): string {
     .slice(0, 128);
 }
 
-export function estimateBlogWordCount(post: Pick<BlogPost, 'title' | 'introduction' | 'sections' | 'conclusion'>): number {
+/** Auto-generates a concise, stopword-free kebab-case slug from an article title. */
+export function slugifyBlogTitleWithoutStopwords(title: string): string {
+  const full = slugifyBlogText(title);
+  if (!full) return '';
+  const filtered = full
+    .split('-')
+    .filter((token) => token.length > 0 && !BLOG_SLUG_STOPWORDS.has(token))
+    .join('-')
+    .slice(0, 128);
+  return filtered.length >= 2 ? filtered : full;
+}
+
+/** Single-source excerpt resolver for blog cards (optional cardExcerpt -> metaDescription -> introduction). */
+export function getBlogCardExcerpt(
+  post: Pick<BlogPost, 'cardExcerpt' | 'metaDescription' | 'introduction'>
+): string {
+  return (post.cardExcerpt || post.metaDescription || post.introduction || '').trim();
+}
+
+export function estimateBlogWordCount(
+  post: Pick<BlogPost, 'title' | 'introduction' | 'sections' | 'conclusion' | 'keyTakeaways' | 'faqs'>
+): number {
   const parts: string[] = [
     post.title || '',
     post.introduction || '',
     post.conclusion || '',
+    ...(post.keyTakeaways || []),
     ...(post.sections || []).flatMap((s) => [s.heading || '', s.body || '']),
+    ...(post.faqs || []).flatMap((f) => [f.question || '', f.answer || '']),
   ];
   const joined = parts.join(' ').trim();
   if (!joined) return 0;
   return joined.split(/\s+/).filter(Boolean).length;
 }
 
-export function estimateReadingTimeMinutes(post: Pick<BlogPost, 'title' | 'introduction' | 'sections' | 'conclusion'>): number {
+export function estimateReadingTimeMinutes(
+  post: Pick<BlogPost, 'title' | 'introduction' | 'sections' | 'conclusion' | 'keyTakeaways' | 'faqs'>
+): number {
   const words = estimateBlogWordCount(post);
   return Math.max(1, Math.round(words / 210));
 }

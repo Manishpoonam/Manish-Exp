@@ -1,0 +1,26 @@
+{
+  // Cloudflare Workers Static Assets + Edge SEO Worker configuration
+  // To switch to a custom domain later, update SITE_BASE_URL below (or override in Cloudflare Dashboard -> Variables).
+  "name": "manish-exp",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2025-11-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/robots.txt",
+      "/sitemap.xml",
+      "/rss.xml",
+      "/llms.txt",
+      "/api/media/*",
+      "/blog",
+      "/blog/*"
+    ]
+  },
+  "vars": {
+    "SITE_BASE_URL": "https://manish-exp.vedara.workers.dev",
+    "FIREBASE_PROJECT_ID": "rapid-edge-dw2pc",
+    "FIREBASE_DATABASE_ID": "ai-studio-manishkumarkashy-a1f00f7d-855d-4c08-bc0c-89ff5164cf52"
+  }
+}

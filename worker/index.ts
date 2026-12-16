@@ -20,7 +20,7 @@ export default {
     const baseUrl = resolveSiteBaseUrl(env.SITE_BASE_URL, request.url);
 
     if (request.method === 'GET' || request.method === 'HEAD') {
-      // 0. Google Search Console HTML file verification (direct 200 OK, no .html redirect)
+      // 0. Search engine ownership verification files (direct 200 OK)
       if (pathname === '/googled25940d03b915b41.html') {
         return new Response('google-site-verification: googled25940d03b915b41.html', {
           status: 200,
@@ -30,6 +30,20 @@ export default {
             'X-Content-Type-Options': 'nosniff',
           },
         });
+      }
+
+      if (pathname === '/BingSiteAuth.xml') {
+        return new Response(
+          '<?xml version="1.0"?>\n<users>\n\t<user>ADD48BC5FB814547060BD04D0DF035E2</user>\n</users>',
+          {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/xml; charset=utf-8',
+              'Cache-Control': 'public, max-age=3600',
+              'X-Content-Type-Options': 'nosniff',
+            },
+          }
+        );
       }
 
       // 1. Discovery & feed endpoints
